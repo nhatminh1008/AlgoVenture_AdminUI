@@ -1,0 +1,51 @@
+name: Admin CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: algoventure-admin
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: algoventure-admin/package-lock.json
+      - run: npm ci
+      - name: Run tests
+        shell: bash
+        env:
+          # This fixture is the Backend catalog snapshot used by the public PR workflow.
+          BACKEND_CURRICULUM_PATH: tests/fixtures/curriculum.json
+        run: npm test | tee "$RUNNER_TEMP/admin-tests.log"
+      - run: npm run lint
+      - run: npm run build
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: admin-tests-${{ github.sha }}
+          path: ${{ runner.temp }}/admin-tests.log
+          if-no-files-found: warn
+      - name: Upload Portal build
+        uses: actions/upload-artifact@v7
+        with:
+          name: algoventure-admin-${{ github.sha }}
+          path: algoventure-admin/dist/
+          if-no-files-found: error
