@@ -1,0 +1,80 @@
+[
+  {
+    "id": "array",
+    "name": "Array",
+    "label": "Array",
+    "lessons": [
+      ["linear", "Linear Search"],
+      ["binary", "Binary Search"],
+      ["bubble", "Bubble Sort"],
+      ["selection", "Selection Sort"],
+      ["insertion", "Insertion Sort"],
+      ["merge", "Merge Sort"],
+      ["quick", "Quick Sort"],
+      ["matrix", "Duyệt theo hàng"],
+      ["matrix-transpose", "Chuyển vị ma trận"],
+      ["matrix-spiral", "Duyệt xoắn ốc"],
+      ["matrix-bfs", "BFS trên lưới"],
+      ["matrix-dfs", "DFS trên lưới"]
+    ]
+  },
+  {
+    "id": "linked",
+    "name": "Linked List",
+    "label": "Linked List",
+    "lessons": [
+      ["linked-list", "Linked List Construction"],
+      ["linked-traversal", "Linked List Traversal"],
+      ["linked-search", "Linked List Search"],
+      ["linked-insertion", "Linked List Insertion"],
+      ["linked-deletion", "Linked List Deletion"],
+      ["linked-reversal", "Linked List Reversal"]
+    ]
+  },
+  {
+    "id": "stack",
+    "name": "Stack",
+    "label": "Stack",
+    "lessons": [
+      ["stack-push", "Stack · Push"],
+      ["stack-pop", "Stack · Pop"],
+      ["stack-peek", "Stack · Peek"],
+      ["stack-mixed", "Stack · Tổng hợp"]
+    ]
+  },
+  {
+    "id": "queue",
+    "name": "Queue",
+    "label": "Queue",
+    "lessons": [
+      ["queue-enqueue", "Queue · Enqueue"],
+      ["queue-dequeue", "Queue · Dequeue"],
+      ["queue-peek", "Queue · Peek"],
+      ["queue-mixed", "Queue · Tổng hợp"]
+    ]
+  },
+  {
+    "id": "tree",
+    "name": "Tree",
+    "label": "Tree",
+    "lessons": [
+      ["tree-basics", "Cây cơ bản"],
+      ["tree-dfs", "Tree DFS"],
+      ["tree-bfs", "Tree BFS"],
+      ["bst-search", "Tìm kiếm trên BST"],
+      ["bst-insert", "Thêm nút vào BST"],
+      ["bst-delete", "Xóa nút khỏi BST"]
+    ]
+  },
+  {
+    "id": "graph",
+    "name": "Graph",
+    "label": "Graph",
+    "lessons": [
+      ["graph-basics", "Đồ thị cơ bản"],
+      ["bfs", "BFS"],
+      ["dfs", "DFS"],
+      ["dijkstra", "Dijkstra"]
+    ]
+  }
+]
