@@ -6,6 +6,7 @@ import UserManagementPage from "../features/admin/users/UserManagementPage";
 import LessonLibraryPage from "../features/admin/lessons/LessonLibraryPage";
 import LessonConfigurationPage, { LegacyLessonConfiguration } from "../features/admin/lessons/LessonConfigurationPage";
 import SystemAnalyticsPage from "../features/admin/analytics/SystemAnalyticsPage";
+import InteractionLogsPage from "../features/admin/interaction-logs/InteractionLogsPage";
 import FeatureFlagsPage from "../features/admin/feature-flags/FeatureFlagsPage";
 import PlatformSettingsPage from "../features/admin/settings/PlatformSettingsPage";
 import AdminClassroomsPage from "../features/admin/classrooms/AdminClassroomsPage";
@@ -22,6 +23,7 @@ export const adminRoutes = (
       <Route path="levels" element={<LegacyLessonConfiguration />} />
       <Route path="achievements" element={<AchievementRulesPage />} />
       <Route path="analytics" element={<SystemAnalyticsPage />} />
+      <Route path="interaction-logs" element={<InteractionLogsPage />} />
       <Route path="features" element={<FeatureFlagsPage />} />
       <Route path="settings" element={<PlatformSettingsPage />} />
     </Route>
