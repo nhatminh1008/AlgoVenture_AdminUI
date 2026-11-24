@@ -1,4 +1,5 @@
-import { useId } from "react";
+import { useId, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { useLocale, useText } from "../../../preferences/preferencesContext";
 import AdminDetailsDialog from "../AdminDetailsDialog";
 import { roleLabels, statusLabels } from "../recordLabels.js";
@@ -7,12 +8,35 @@ export default function UserForm({ form, isOwnProfile, viewing, editableRoles, r
   const text = useText();
   const locale = useLocale();
   const formId = useId();
+  const passwordId = useId();
+  const [showPassword, setShowPassword] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const title = isOwnProfile ? text("Hồ sơ của tôi") : viewing ? text("Thông tin tài khoản", "Account details") : text("Tạo tài khoản");
   const creating = !form.id;
   const fieldsDisabled = viewing || (isOwnProfile && isSaving);
   const saveLabel = isOwnProfile ? text("Lưu hồ sơ") : viewing ? text("Lưu vai trò", "Save role") : text("Lưu tài khoản");
   const roleOptions = creating ? ["admin", "instructor", "learner"] : editableRoles;
   const joined = form.joined && new Date(form.joined).toLocaleDateString(locale);
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    if (isSaving || confirming) return;
+    if (creating) {
+      setShowPassword(false);
+      setConfirming(true);
+    } else {
+      onSubmit();
+    }
+  }
+
+  async function confirmCreation() {
+    try {
+      await onSubmit();
+    } finally {
+      setConfirming(false);
+    }
+  }
+
   const actions = (
     <div className="admin-form-actions flex gap-3">
       {(!viewing || roleOptions.length > 0) && (
@@ -26,7 +50,7 @@ export default function UserForm({ form, isOwnProfile, viewing, editableRoles, r
     </div>
   );
   const fields = (
-    <form id={formId} onSubmit={onSubmit} className={creating ? "admin-form panel mb-6 space-y-4 p-6" : "admin-form space-y-4"}>
+    <form id={formId} onSubmit={handleSubmit} className={creating ? "admin-form panel mb-6 space-y-4 p-6" : "admin-form space-y-4"}>
       {creating && <h2 className="text-lg font-bold">{title}</h2>}
       <div className="grid gap-4 sm:grid-cols-2">
         <label data-view-only={viewing || undefined}>
@@ -59,20 +83,31 @@ export default function UserForm({ form, isOwnProfile, viewing, editableRoles, r
             </p>
           )}
         </div>}
-        {!form.id && (
-          <label>
-            <span className="field-label">{text("Mật khẩu (10–72 ký tự)")}{creating && <span aria-hidden="true"> *</span>}</span>
-            <input
-              className="field"
-              required
-              type="password"
-              autoComplete="new-password"
-              minLength={10}
-              maxLength={72}
-              value={form.password}
-              onChange={(e) => onFieldChange("password", e.target.value)}
-            />
-          </label>
+        {creating && (
+          <div>
+            <label htmlFor={passwordId} className="field-label">
+              {text("Mật khẩu (10–72 ký tự)")}<span aria-hidden="true"> *</span>
+            </label>
+            <div className="relative">
+              <input
+                id={passwordId}
+                className="field pr-12 [&::-ms-reveal]:hidden"
+                required
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                minLength={10}
+                maxLength={72}
+                value={form.password}
+                onChange={(e) => onFieldChange("password", e.target.value)}
+              />
+              <PasswordVisibilityButton
+                className="absolute inset-y-0 right-0"
+                passwordId={passwordId}
+                visible={showPassword}
+                onClick={() => setShowPassword((visible) => !visible)}
+              />
+            </div>
+          </div>
         )}
         {!isOwnProfile && roleOptions.length > 0 && (
             <label>
@@ -165,9 +200,104 @@ export default function UserForm({ form, isOwnProfile, viewing, editableRoles, r
       {creating && actions}
     </form>
   );
-  return creating ? fields : (
+  if (creating) {
+    const accountDetails = [
+      [text("Họ tên"), form.name.trim()],
+      [text("Email"), form.email.trim()],
+      [text("Vai trò"), text(roleLabels[form.role])],
+      [text("Mật khẩu"), form.password && <ConfirmationPassword key="password" password={form.password} isSaving={isSaving} />],
+    ];
+    const profileDetails = [
+      [text("Ngày sinh"), form.dateOfBirth && new Date(form.dateOfBirth + "T00:00:00").toLocaleDateString(locale)],
+      [text("Số điện thoại"), form.phone?.trim()],
+      [text("Địa chỉ"), form.address?.trim()],
+    ];
+
+    return (
+      <>
+        {fields}
+        {confirming && (
+          <AdminDetailsDialog
+            className="max-w-xl"
+            title={text("Xác nhận thông tin tài khoản", "Confirm account details")}
+            onClose={() => setConfirming(false)}
+            closeDisabled={isSaving}
+            footer={
+              <div className="admin-form-actions flex justify-end gap-3">
+                <button type="button" className="btn-secondary" disabled={isSaving} onClick={() => setConfirming(false)}>
+                  {text("Quay lại")}
+                </button>
+                <button type="button" className="btn-primary" disabled={isSaving} onClick={confirmCreation}>
+                  {isSaving ? text("Đang lưu…") : text("Tạo tài khoản")}
+                </button>
+              </div>
+            }
+          >
+            <AccountConfirmationRows details={accountDetails} />
+            <div>
+              <h3 className="mb-2 text-sm font-semibold">
+                {text("Thông tin bổ sung (không bắt buộc)")}
+              </h3>
+              <AccountConfirmationRows details={profileDetails} />
+            </div>
+          </AdminDetailsDialog>
+        )}
+      </>
+    );
+  }
+
+  return (
     <AdminDetailsDialog title={title} onClose={onCancel} closeDisabled={isSaving} footer={actions}>
       {fields}
     </AdminDetailsDialog>
+  );
+}
+
+function AccountConfirmationRows({ details }) {
+  return (
+    <dl className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-slate-50">
+      {details.map(([label, value]) => (
+        <div key={label} className="grid min-h-11 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-3 px-3 py-2 sm:px-4">
+          <dt className="wrap-anywhere text-sm font-medium text-slate-600">{label}</dt>
+          <dd className="wrap-anywhere font-medium">{value || <span className="text-slate-600">-</span>}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function ConfirmationPassword({ password, isSaving }) {
+  const passwordId = useId();
+  const [showPassword, setShowPassword] = useState(false);
+  const visible = showPassword && !isSaving;
+
+  return (
+    <div className="-my-2 flex items-center justify-between gap-2">
+      <span id={passwordId} className="min-w-0 whitespace-pre-wrap">{visible ? password : "••••••••"}</span>
+      <PasswordVisibilityButton
+        className="h-11 hover:bg-[var(--portal-surface)]"
+        passwordId={passwordId}
+        visible={visible}
+        disabled={isSaving}
+        onClick={() => setShowPassword((wasVisible) => !wasVisible)}
+      />
+    </div>
+  );
+}
+
+function PasswordVisibilityButton({ className, passwordId, visible, disabled, onClick }) {
+  const text = useText();
+
+  return (
+    <button
+      type="button"
+      className={`grid w-11 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-500 hover:text-[var(--portal-ink)] focus-visible:outline-offset-[-2px] ${className}`}
+      aria-label={visible ? text("Ẩn mật khẩu") : text("Hiện mật khẩu")}
+      aria-controls={passwordId}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+    </button>
   );
 }

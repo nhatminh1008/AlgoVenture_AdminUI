@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { useText } from "../../preferences/preferencesContext";
 import "./AdminDetailsDialog.css";
 
-export default function AdminDetailsDialog({ title, onClose, closeDisabled = false, footer, children }) {
+export default function AdminDetailsDialog({ title, onClose, closeDisabled = false, className = "", footer, children }) {
   const text = useText();
   const titleId = useId();
   const dialogRef = useRef(null);
@@ -15,7 +15,7 @@ export default function AdminDetailsDialog({ title, onClose, closeDisabled = fal
   }, []);
 
   return (
-    <dialog ref={dialogRef} aria-labelledby={titleId} className="admin-details-dialog panel"
+    <dialog ref={dialogRef} aria-labelledby={titleId} className={`admin-details-dialog panel ${className}`}
       onCancel={(event) => { if (closeDisabled) event.preventDefault(); }}
       onClose={(event) => { if (!event.currentTarget.open) onClose(); }}>
       <header className="admin-details-dialog-header">

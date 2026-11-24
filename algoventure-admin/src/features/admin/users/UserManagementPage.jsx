@@ -38,8 +38,7 @@ export default function UserManagementPage() {
       (role === "all" || u.role === role) &&
       `${u.name} ${u.email} ${u.username ?? ""}`.toLowerCase().includes(query.toLowerCase()),
   );
-  async function save(event) {
-    event.preventDefault();
+  async function save() {
     if (isSaving || (viewing && !roleChanged)) return;
     setIsSaving(true);
     try {
@@ -113,6 +112,7 @@ export default function UserManagementPage() {
       <ApiFeedback state={state} />
       {form && (
         <UserForm
+          key={form.id ?? "create"}
           form={form}
           isOwnProfile={isOwnProfile}
           viewing={viewing}
