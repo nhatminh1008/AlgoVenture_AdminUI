@@ -1,10 +1,21 @@
 let csrfRequest;
 let sessionVersion = 0;
 let expiredSessionVersion;
+let currentAccountKey = null;
 
-function resetSession() {
+export function accountSessionKey(account) {
+  return account ? `${account.role}:${account.id}` : null;
+}
+
+function resetSession(accountKey = null) {
   sessionVersion++;
+  currentAccountKey = accountKey;
   csrfRequest = undefined;
+}
+
+export function invalidatePortalSession() {
+  expiredSessionVersion = undefined;
+  resetSession();
 }
 
 function getCsrfToken() {
@@ -73,14 +84,21 @@ export async function api(path, options = {}) {
     failure.fields = error.errors || undefined;
     throw failure;
   }
-  if (path === "/auth/login" || path === "/auth/logout" ||
-      (path === "/auth/change-password" && version === sessionVersion)) {
+  const result = response.status === 204 ? null : await (options.download ? response.blob() : response.json());
+  if (path === "/auth/login" || path === "/auth/logout") {
     expiredSessionVersion = undefined;
-    resetSession();
+    resetSession(path === "/auth/login" ? accountSessionKey(result) : null);
+  } else if (version !== sessionVersion &&
+      (!path.startsWith("/auth/") || path === "/auth/me" || path === "/auth/change-password")) {
+    throw new DOMException("Phiên đăng nhập đã thay đổi.", "AbortError");
+  } else if (path === "/auth/change-password") {
+    invalidatePortalSession();
+  } else if (path === "/auth/me" && accountSessionKey(result) !== currentAccountKey) {
+    // Cookies are shared across tabs. Data and CSRF tokens belong to the previous account.
+    expiredSessionVersion = undefined;
+    resetSession(accountSessionKey(result));
   }
-  if (response.status === 204) return null;
-  if (options.download) return response.blob();
-  return response.json();
+  return result;
 }
 
 export function saveBlob(blob, filename) {

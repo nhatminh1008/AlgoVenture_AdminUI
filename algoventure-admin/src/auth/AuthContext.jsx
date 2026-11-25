@@ -2,7 +2,7 @@ import { useText } from "../preferences/preferencesContext";
 import { useEffect, useRef, useState } from "react";
 import { getCurrentUser, login as loginRequest, logout as logoutRequest } from "./authService";
 import BrandMark from "../shared/components/BrandMark";
-import { api } from "../api/apiClient";
+import { accountSessionKey, api, invalidatePortalSession } from "../api/apiClient";
 import { AuthSessionContext } from "./AuthSessionContext";
 
 const portalAccessDenied = "Tài khoản của bạn không có quyền truy cập trang này.";
@@ -14,108 +14,153 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [sessionNotice, setSessionNotice] = useState("");
+  const currentUser = useRef(null);
+  const pendingLogin = useRef(false);
   const pendingLogout = useRef(null);
+  const channel = useRef(null);
+  const deferredSessionCheck = useRef(null);
+
+  function applyUser(account) {
+    currentUser.current = account;
+    setUser(account);
+  }
+
+  function finishAuthChange() {
+    const check = deferredSessionCheck.current;
+    deferredSessionCheck.current = null;
+    check?.();
+  }
+
   useEffect(() => {
-    let cancelled = false;
-    let sessionExpired = false;
+    let active = true;
+    let latestCheck = null;
     const expired = (event) => {
-      sessionExpired = true;
-      setUser(null);
+      applyUser(null);
       if (event.detail) setSessionNotice(event.detail);
     };
-    window.addEventListener("auth-expired", expired);
-    getCurrentUser()
-      .then((account) => {
-        if (cancelled || sessionExpired) return;
+    async function checkSession({ forced = false, initial = false } = {}) {
+      if (!active || pendingLogin.current || pendingLogout.current || (!forced && (latestCheck || document.hidden))) return;
+      const check = {};
+      latestCheck = check;
+      try {
+        const account = await getCurrentUser();
+        if (!active || latestCheck !== check || pendingLogin.current || pendingLogout.current) return;
         if (!hasPortalAccess(account)) {
+          applyUser(null);
           setSessionNotice(portalAccessDenied);
-          return;
+        } else if (accountSessionKey(currentUser.current) !== accountSessionKey(account)) {
+          setError("");
+          setSessionNotice("");
+          applyUser(account);
         }
-        setUser(account);
-      })
-      .catch((failure) => {
-        if (!cancelled && !sessionExpired && failure.status !== 401) {
+      } catch (failure) {
+        if (active && latestCheck === check && initial && failure.status !== 401 && failure.name !== "AbortError") {
           setError(failure.message);
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-      window.removeEventListener("auth-expired", expired);
-    };
-  }, []);
-  const userId = user?.id;
-  useEffect(() => {
-    if (!userId) return;
-    let checking = false;
-    async function checkSession() {
-      if (document.hidden || checking || pendingLogout.current) return;
-      checking = true;
-      try {
-        await getCurrentUser();
-      } catch {
-        // apiClient handles expired sessions. Retry transient failures on the next check.
       } finally {
-        checking = false;
+        if (active && latestCheck === check) {
+          latestCheck = null;
+          setLoading(false);
+        }
       }
     }
-    const timer = window.setInterval(checkSession, 15000);
-    window.addEventListener("focus", checkSession);
-    document.addEventListener("visibilitychange", checkSession);
+    const recheck = () => { if (currentUser.current) checkSession(); };
+    const timer = window.setInterval(recheck, 15000);
+    const sessionChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("portal.auth") : null;
+    channel.current = sessionChannel;
+    function externalSessionChanged() {
+      if (pendingLogin.current || pendingLogout.current) {
+        deferredSessionCheck.current = externalSessionChanged;
+        return;
+      }
+      invalidatePortalSession();
+      if (currentUser.current) {
+        applyUser(null);
+        setLoading(true);
+      }
+      setError("");
+      setSessionNotice("");
+      checkSession({ forced: true, initial: true });
+    }
+    if (sessionChannel) sessionChannel.onmessage = externalSessionChanged;
+    window.addEventListener("auth-expired", expired);
+    window.addEventListener("focus", recheck);
+    document.addEventListener("visibilitychange", recheck);
+    queueMicrotask(() => { if (active) checkSession({ forced: true, initial: true }); });
     return () => {
+      active = false;
       window.clearInterval(timer);
-      window.removeEventListener("focus", checkSession);
-      document.removeEventListener("visibilitychange", checkSession);
+      window.removeEventListener("auth-expired", expired);
+      window.removeEventListener("focus", recheck);
+      document.removeEventListener("visibilitychange", recheck);
+      sessionChannel?.close();
+      channel.current = null;
+      deferredSessionCheck.current = null;
     };
-  }, [userId]);
+  }, []);
 
   async function login(email, password) {
     await pendingLogout.current;
-    const account = await loginRequest(email, password);
-    if (!hasPortalAccess(account)) {
-      await logoutRequest().catch(() => {});
-      throw new Error(portalAccessDenied);
+    pendingLogin.current = true;
+    invalidatePortalSession();
+    try {
+      const account = await loginRequest(email, password);
+      if (!hasPortalAccess(account)) {
+        await logoutRequest().catch(() => {});
+        channel.current?.postMessage(null);
+        throw new Error(portalAccessDenied);
+      }
+      setError("");
+      setSessionNotice("");
+      applyUser(account);
+      channel.current?.postMessage(null);
+      return account;
+    } finally {
+      pendingLogin.current = false;
+      finishAuthChange();
     }
-    setError("");
-    setSessionNotice("");
-    setUser(account);
-    return account;
   }
   function logout() {
     if (!pendingLogout.current) {
       setError("");
       pendingLogout.current = logoutRequest()
-        .then(() => setUser(null))
+        .then(() => {
+          applyUser(null);
+          channel.current?.postMessage(null);
+        })
         .catch((failure) => setError(failure.message))
-        .finally(() => { pendingLogout.current = null; });
+        .finally(() => {
+          pendingLogout.current = null;
+          finishAuthChange();
+        });
     }
     return pendingLogout.current;
   }
   async function updateSessionProfile(profile) {
-    if (profile.id !== user?.id) return false;
-    if (profile.email !== user.email) {
+    if (accountSessionKey(profile) !== accountSessionKey(currentUser.current)) return false;
+    if (profile.email !== currentUser.current.email) {
       await logout();
-      setUser((current) => current?.id === profile.id ? null : current);
+      if (currentUser.current && currentUser.current.id !== profile.id) return false;
+      if (currentUser.current?.id === profile.id) applyUser(null);
       setSessionNotice("Đã cập nhật email. Vui lòng đăng nhập lại bằng email mới.");
       return false;
     }
-    setUser((current) => current?.id === profile.id ? profile : current);
+    applyUser(profile);
     return true;
   }
   async function changePassword(currentPassword, newPassword) {
     await api("/auth/change-password", { method: "POST", body: { currentPassword, newPassword } });
     setError("");
     setSessionNotice("Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới.");
-    setUser(null);
+    applyUser(null);
+    channel.current?.postMessage(null);
   }
   if (loading)
     return (
       <div className="app-loading"><BrandMark /><p role="status"><span className="loading-dot" />{text("Đang kiểm tra đăng nhập…")}</p></div>
     );
   return (
-    <AuthSessionContext.Provider value={{ user, login, logout, updateSessionProfile, changePassword, sessionNotice,
+    <AuthSessionContext.Provider key={accountSessionKey(user) ?? "signed-out"} value={{ user, login, logout, updateSessionProfile, changePassword, sessionNotice,
       clearSessionNotice: () => setSessionNotice("") }}>
       {error && (
         <p role="alert" className="bg-red-50 p-4 text-red-700">

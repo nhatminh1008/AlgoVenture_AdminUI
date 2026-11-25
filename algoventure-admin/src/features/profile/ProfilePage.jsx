@@ -1,7 +1,6 @@
 import { useActionToast } from "../../shared/components/useActionToast";
 import { useState } from "react";
 import { Info, KeyRound, Save, UserRound } from "lucide-react";
-import { saveMyProfile as saveAdminProfile } from "../admin/users/userService";
 import { api } from "../../api/apiClient";
 import { useAuth } from "../../auth/useAuth";
 import { resetPasswordErrors, usernameError } from "../../auth/authValidation";
@@ -43,7 +42,7 @@ function ProfileForm({ user, onSaved, onPasswordChange }) {
   async function save(event) {
     event.preventDefault();
     if (!changed || saving) return;
-    const invalidUsername = form.username?.trim() && usernameError(form.username);
+    const invalidUsername = (form.username?.trim() || state.data.username) && usernameError(form.username ?? "");
     if (invalidUsername) {
       toast(invalidUsername, true);
       return;
@@ -51,7 +50,7 @@ function ProfileForm({ user, onSaved, onPasswordChange }) {
     setSaving(true);
     try {
       const body = Object.fromEntries(fields.map(([key]) => [key, form[key]?.trim() || null]));
-      const updated = await (readOnlyEmail ? saveAdminProfile(body) : api("/profile", { method: "PUT", body }));
+      const updated = await api("/profile", { method: "PUT", body });
       if (await onSaved(updated)) {
         state.setData(updated);
         setDraft({});

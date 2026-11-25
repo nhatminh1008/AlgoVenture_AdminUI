@@ -174,3 +174,74 @@ test("a delayed unauthorized response from the old session does not expire a new
     globalThis.window = originalWindow;
   }
 });
+
+test("a session check that discovers another account or role refreshes CSRF and ignores late data", async (t) => {
+  const { api: request, accountSessionKey } = await import("../src/api/apiClient.js?test=cross-tab");
+  const events = new EventTarget();
+  t.mock.method(events, "dispatchEvent");
+  const previousWindow = globalThis.window;
+  globalThis.window = events;
+  t.after(() => { globalThis.window = previousWindow; });
+
+  let account = { id: "first", role: "admin" };
+  let tokens = 0;
+  const writes = [];
+  const previousRead = Promise.withResolvers();
+  const previousUnauthorized = Promise.withResolvers();
+  t.mock.method(globalThis, "fetch", async (path, options) => {
+    if (path === "/api/auth/me") return Response.json(account);
+    if (path === "/api/auth/csrf") return Response.json({ headerName: "X-CSRF", token: String(++tokens) });
+    if (path === "/api/previous-read") return previousRead.promise;
+    if (path === "/api/previous-unauthorized") return previousUnauthorized.promise;
+    writes.push(options.headers["X-CSRF"]);
+    return new Response(null, { status: 204 });
+  });
+
+  const readIdentity = async () => accountSessionKey(await request("/auth/me"));
+  const write = () => request("/profile", { method: "PUT", body: { name: "Updated" } });
+  const firstIdentity = await readIdentity();
+  await write();
+  const staleRead = request("/previous-read");
+  const staleUnauthorized = request("/previous-unauthorized");
+
+  account = { id: "second", role: "admin" };
+  const secondIdentity = await readIdentity();
+  assert.notEqual(secondIdentity, firstIdentity);
+  await write();
+  previousRead.resolve(Response.json({ id: "first" }));
+  await assert.rejects(staleRead, { name: "AbortError" });
+  previousUnauthorized.resolve(new Response(null, { status: 401 }));
+  await assert.rejects(staleUnauthorized, { status: 401 });
+  assert.equal(events.dispatchEvent.mock.callCount(), 0);
+  assert.equal(await readIdentity(), secondIdentity);
+  await write();
+
+  account = { ...account, role: "instructor" };
+  assert.notEqual(await readIdentity(), secondIdentity);
+  await write();
+  assert.deepEqual(writes, ["1", "2", "2", "3"]);
+});
+
+test("another tab's auth change supersedes an old poll and a write waiting for CSRF", async (t) => {
+  const { api: request, invalidatePortalSession } = await import("../src/api/apiClient.js?test=cross-tab-race");
+  const oldCheck = Promise.withResolvers();
+  const oldToken = Promise.withResolvers();
+  let polls = 0;
+  let sentWrites = 0;
+  t.mock.method(globalThis, "fetch", async (path) => {
+    if (path === "/api/auth/me" && ++polls === 1) return oldCheck.promise;
+    if (path === "/api/auth/me") return Response.json({ id: "second", role: "instructor" });
+    if (path === "/api/auth/csrf") return oldToken.promise;
+    sentWrites++;
+    return new Response(null, { status: 204 });
+  });
+  const staleCheck = request("/auth/me");
+  const staleWrite = request("/profile", { method: "PUT", body: { name: "Previous account" } });
+  invalidatePortalSession();
+  assert.deepEqual(await request("/auth/me"), { id: "second", role: "instructor" });
+  oldCheck.resolve(Response.json({ id: "first", role: "admin" }));
+  oldToken.resolve(Response.json({ headerName: "X-CSRF", token: "previous" }));
+  await assert.rejects(staleCheck, { name: "AbortError" });
+  await assert.rejects(staleWrite);
+  assert.equal(sentWrites, 0);
+});
