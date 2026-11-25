@@ -56,16 +56,14 @@ export function AuthProvider({ children }) {
       try {
         await getCurrentUser();
       } catch {
-        // apiClient handles expired sessions. Retry transient failures on the next check.
+        // apiClient handles expired sessions. A network failure leaves the current UI intact.
       } finally {
         checking = false;
       }
     }
-    const timer = window.setInterval(checkSession, 15000);
     window.addEventListener("focus", checkSession);
     document.addEventListener("visibilitychange", checkSession);
     return () => {
-      window.clearInterval(timer);
       window.removeEventListener("focus", checkSession);
       document.removeEventListener("visibilitychange", checkSession);
     };
