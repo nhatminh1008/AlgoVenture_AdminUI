@@ -14,16 +14,16 @@ AlgoVenture/
 ```
 
 - **Node.js 22.12 trở lên** và npm cho Portal. Dùng `npm ci` để cài đúng `package-lock.json`; bản Vite hiện tại cũng hỗ trợ Node 20.19.x trở lên trong nhánh 20.
-- **JDK 21 đầy đủ** và **PostgreSQL 18** cho Backend. Script tự tìm công cụ qua `PATH` và các thư mục cài đặt phổ biến. Nếu không tìm được hoặc dùng vị trí tùy chỉnh, đặt `JAVA_HOME` tới JDK 21 và `POSTGRES_BIN` tới thư mục chứa `initdb.exe`, `pg_ctl.exe`, `psql.exe`, `createdb.exe`.
+- **JDK 21** để chạy Backend và kết nối Internet để truy cập PostgreSQL trên Neon.
 - Unity Hub và phiên bản Editor trong `AlgoVenture_Unity/ProjectSettings/ProjectVersion.txt`; xem [hướng dẫn Unity](../AlgoVenture_Unity/README.md).
 
 ## Chạy trên Windows
 
 ### 1. Run Backend
 
-Mở `AlgoVenture_Backend` trong IntelliJ IDEA hoặc VS Code, chọn **JDK 21**, chờ Maven đồng bộ rồi bấm **Run `AlgoVentureApplication`**. Working directory là thư mục gốc repo Backend; repo đã có cấu hình Run cho hai IDE.
+Backend chạy trên máy và đọc dữ liệu từ Neon Cloud. Giữ `DB_URL` (JDBC với `sslmode=require`), `DB_USER` và `DB_PASSWORD` trong `AlgoVenture_Backend/.env`. Trên máy mới, lấy thông tin kết nối từ Neon và đặt `LOCAL_POSTGRES_ENABLED=false`, `SEED_ENABLED=false` để dùng các tài khoản hiện có. Xem [README Backend](../AlgoVenture_Backend/README.md).
 
-Trên Windows đã cài PostgreSQL 18, lần Run đầu tự tìm công cụ, tạo PostgreSQL phát triển riêng, sinh mật khẩu và ghi `AlgoVenture_Backend/.runtime/application-local.properties`. Bootstrap chọn cổng database từ `55433` trở lên nếu cổng mặc định bận, tạo tài khoản Portal rồi chạy API ở `8081` trong cùng lần Run. Các lần sau dùng lại cấu hình và dữ liệu đã tạo. Nếu cài PostgreSQL ở chỗ tùy chỉnh, đặt `POSTGRES_BIN` trong Run Configuration. Xem [README Backend](../AlgoVenture_Backend/README.md) cho database ngoài, macOS/Linux và cấu hình nâng cao.
+Mở `AlgoVenture_Backend` trong IntelliJ IDEA hoặc VS Code, chọn JDK 21 và chạy `AlgoVentureApplication` với thư mục làm việc là gốc repo Backend.
 
 Có thể chạy Backend bằng terminal thay cho IDE:
 
@@ -32,19 +32,13 @@ Có thể chạy Backend bằng terminal thay cho IDE:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-backend.ps1
 ```
 
-Hai script `start-backend.ps1` và `stop-dev-database.ps1` chuyển tiếp tới repo Backend cùng cấp. Launcher Backend hỗ trợ `-Background`, `-PrepareOnly`, `-SkipBuild`, `-DatabasePort` và `-DatabaseRuntimeDirectory`. Nếu clone Backend ở vị trí khác:
+Script chuyển tiếp tới repo Backend cùng cấp. Nếu clone Backend ở vị trí khác, truyền đường dẫn như sau.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-backend.ps1 -BackendPath 'D:\Projects\AlgoVenture_Backend'
 ```
 
-Kiểm tra [API health](http://127.0.0.1:8081/api/health) trả thành công trước khi mở Portal/Unity. Chỉ chạy một Backend ở cổng 8081. Dừng Java bằng Stop trong IDE hoặc Ctrl+C. Để dừng PostgreSQL portable, chạy từ repo này:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\stop-dev-database.ps1
-```
-
-Nếu đã dùng runtime riêng, truyền cùng `-DatabaseRuntimeDirectory` khi dừng.
+Kiểm tra [API health](http://127.0.0.1:8081/api/health) trước khi mở Portal hoặc Unity. Dừng backend bằng Stop trong IDE hoặc Ctrl+C trong terminal.
 
 ### 2. Cài và chạy Portal
 
@@ -58,23 +52,13 @@ npm run dev
 
 Mở [Portal](http://127.0.0.1:5174). Vite lấy `PORTAL_HOST`, `PORTAL_PORT`, `BACKEND_URL` và `PORT` từ `AlgoVenture_Backend/.env` hoặc `Backend/.env` ở repo cùng cấp. Mặc định `/api` được proxy tới `127.0.0.1:8081`. Giữ cùng hostname trong suốt phiên đăng nhập. Xem [cấu hình chung](../AlgoVenture_Backend/README.md#cấu-hình-chung-cho-backend-portal-và-unity).
 
-Với setup Windows tự động khi Run hoặc qua script, tài khoản ban đầu là `admin@algoventure.edu` và `instructor@algoventure.edu`. Mở `AlgoVenture_Backend/.runtime/dev-secrets.json` trên máy của bạn để xem mật khẩu đã sinh tại khóa `adminPassword` và `instructorPassword`; `databasePassword` là mật khẩu PostgreSQL, không phải mật khẩu Portal. Nếu dùng runtime tùy chỉnh, tìm file trong thư mục runtime đó. Seed không đổi mật khẩu tài khoản đã tồn tại; sau lần khởi tạo đầu có thể đặt `app.seed.enabled=false` trong cấu hình local.
-
-Nếu tự cấu hình Backend với database ngoài thay vì dùng script Windows, làm theo cách thiết lập thủ công trong README Backend và tự đặt mật khẩu seed (ít nhất 10 ký tự). Cấu hình ứng dụng gốc tắt seed; chỉ bật để bootstrap. Không có mật khẩu demo dùng chung và không commit file secrets.
+Đăng nhập bằng tài khoản Admin hoặc Instructor hiện có trên Neon. Để xem bản build tại cùng địa chỉ Portal, dừng Vite dev rồi chạy `npm run build` và `npm run preview`.
 
 ### 3. Kết nối Unity và AI tùy chọn
 
 Mở repo Unity bằng đúng Editor và làm theo [README Unity](../AlgoVenture_Unity/README.md), dùng API local `http://127.0.0.1:8081`. [INTEGRATION.md](INTEGRATION.md) mô tả cookie/CSRF của Portal, JWT của Unity và luồng lớp học dùng chung.
 
 AI không bắt buộc để chạy Portal và các API cơ bản. Nếu dùng, đặt repo [AlgoVenture_AI](../AlgoVenture_AI/README.md) cùng cấp, chạy dịch vụ và đặt `AI_SERVICE_URL` trong file `.env` của Backend. Clone mới không có sẵn trọng số model đã đánh giá.
-
-## Kết nối Portal với backend Vercel
-
-Trong thư mục `algoventure-admin`, chạy `npm run dev:vercel` để mở Portal trên máy và dùng backend `https://algoventure.vercel.app`. Các thao tác quản trị ở chế độ này sử dụng dữ liệu Production. Dùng `npm run dev` khi phát triển với backend local.
-
-Khi import repo Admin UI vào Vercel, chọn **Root Directory** là `algoventure-admin` và **Framework Preset** là **Vite**. [Cấu hình Vercel](algoventure-admin/vercel.json) chuyển các yêu cầu `/api` tới backend và phục vụ ứng dụng React cho các đường dẫn như `/verify-email`. Trình duyệt gửi cookie phiên và mã CSRF qua cùng tên miền với Portal.
-
-Sau khi Portal có tên miền HTTPS, đặt `PUBLIC_WEB_URL` trên **project backend** thành địa chỉ Portal và `REGISTRATION_VERIFICATION_URL` thành cùng địa chỉ kèm `/verify-email`. Redeploy backend để email xác thực sử dụng các địa chỉ này.
 
 ## Dữ liệu và chức năng
 

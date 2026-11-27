@@ -2,15 +2,16 @@
 
 Ba repo hiện hành là `AlgoVenture_AdminUI`, `AlgoVenture_Backend` và `AlgoVenture_Unity`, đặt cùng cấp. Dùng [README Portal](README.md), [README Backend](../AlgoVenture_Backend/README.md) và [README Unity](../AlgoVenture_Unity/README.md) để chuẩn bị máy mới. Backend sở hữu database và cấu hình local; script trong AdminUI chỉ chuyển tiếp tới Backend.
 
-| Thành phần | Địa chỉ local | Vai trò |
+| Thành phần | Địa chỉ | Vai trò |
 | --- | --- | --- |
 | Portal Vite | `http://127.0.0.1:5174` | Admin/Instructor; proxy `/api` tới Backend |
 | Backend | `http://127.0.0.1:8081` | REST API dùng chung |
-| PostgreSQL portable | `127.0.0.1:55433/algoventure` mặc định | Bootstrap mới tự chọn cổng trống nếu bận; xem cấu hình local |
+| PostgreSQL trên Neon | `DB_URL` trong `.env` của Backend | Lưu dữ liệu chung, chỉ Backend kết nối |
 | Unity Editor/player | API `http://127.0.0.1:8081` | Client Learner; cấu hình theo README Unity |
+| Unity WebGL | `http://localhost:5175` | Phục vụ bản build và chuyển tiếp `/api` tới Backend |
 | AI tùy chọn | Theo `AI_SERVICE_URL` | HTTP nội bộ từ Backend tới AI service |
 
-Cấu hình máy được sinh trong `AlgoVenture_Backend/.runtime`, không commit vào Git. Trên Windows đã cài JDK 21 và PostgreSQL 18, mở repo Backend trong IDE và Run `AlgoVentureApplication`: lần đầu tự tạo cấu hình/database, chạy migration và khởi động API. Các lần sau dùng lại dữ liệu đã tạo. Xem README Backend cho database ngoài và macOS/Linux. Không chạy hai bản Backend cùng cổng API. Với thiết bị ngoài máy phát triển, loopback trỏ vào chính thiết bị; cấu hình địa chỉ Backend phù hợp theo hướng dẫn Unity.
+Chạy `AlgoVentureApplication` bằng JDK 21 từ gốc repo Backend. Backend đọc thông tin kết nối Neon từ `.env`. Trên thiết bị Android, dùng kết nối đến máy phát triển theo [hướng dẫn Unity](../AlgoVenture_Unity/README.md).
 
 ## Xác thực và tài khoản
 
@@ -25,7 +26,7 @@ Unity/Learner dùng `POST /api/game/auth/login`, sau đó gửi `Authorization: 
 
 Portal và Unity desktop hỗ trợ **Đăng nhập bằng Google**. Email đã có tài khoản dùng lại quyền và hồ sơ. Email mới đi qua bước hoàn thiện hồ sơ để tạo Learner. Người dùng cũng có thể đăng nhập bằng username và mật khẩu. Xem [cấu hình OAuth trong README Backend](../AlgoVenture_Backend/README.md#đăng-nhập-bằng-google).
 
-Sau khi đăng nhập, người dùng có thể đổi mật khẩu trong hồ sơ. Quên mật khẩu và đăng ký email cần cấu hình SMTP/OTP theo README Backend. API đăng ký cũ `/api/game/auth/register` có thể bị khóa khi bật xác thực email; không giả định endpoint này luôn mở. Setup Windows mới bật seed và sinh mật khẩu Portal tại `AlgoVenture_Backend/.runtime/dev-secrets.json`, khóa `adminPassword`/`instructorPassword`; `databasePassword` chỉ dành cho PostgreSQL. Cách thiết lập thủ công dùng mật khẩu do người chạy chọn. Seed không đổi tài khoản đã tồn tại và có thể tắt sau bootstrap.
+Sau khi đăng nhập, người dùng có thể đổi mật khẩu trong hồ sơ. Quên mật khẩu và đăng ký email cần cấu hình SMTP/OTP theo README Backend. Khi bật xác thực email, API đăng ký cũ `/api/game/auth/register` có thể bị khóa. Môi trường Neon dùng các tài khoản đã có và tắt seed qua `SEED_ENABLED=false`.
 
 ## Luồng lớp học dùng chung
 

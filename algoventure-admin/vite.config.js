@@ -11,21 +11,20 @@ export function loadBackendEnv(mode, workspace = new URL("../../", import.meta.u
   return loadEnv(mode, fileURLToPath(backendDir), ["BACKEND_URL", "PORT"]);
 }
 
-// https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const { BACKEND_URL, PORT, PORTAL_HOST, PORTAL_PORT } = loadBackendEnv(mode);
-  const apiTarget = mode === "vercel"
-    ? "https://algoventure.vercel.app"
-    : BACKEND_URL || `http://127.0.0.1:${PORT || 8081}`;
+  const apiTarget = BACKEND_URL || `http://127.0.0.1:${PORT || 8081}`;
+  const portalPort = Number(PORTAL_PORT || 5174);
   return {
     server: {
       host: PORTAL_HOST || "127.0.0.1",
-      port: Number(PORTAL_PORT || 5174),
+      port: portalPort,
       strictPort: true,
       proxy: {
         "/api": { target: apiTarget, changeOrigin: true },
       },
     },
+    preview: { port: portalPort },
     plugins: [react(), tailwindcss()],
   };
 });

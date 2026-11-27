@@ -2,14 +2,14 @@
 
 Frontend React cho Admin và Instructor, kết nối Spring Boot API. Xem [hướng dẫn chạy ở thư mục gốc](../README.md).
 
-Máy mới cần Node.js 22.12 trở lên và npm. Clone [AlgoVenture_Backend](../../AlgoVenture_Backend/README.md) cùng cấp với repo AdminUI. Trên Windows đã cài JDK 21 và PostgreSQL 18, mở Backend trong IDE rồi Run `AlgoVentureApplication`: lần đầu tự tạo cấu hình/database, sinh mật khẩu Admin/Instructor trong `.runtime/dev-secrets.json` và khởi động API. Xem README Backend để lấy đúng khóa mật khẩu hoặc thiết lập database trên macOS/Linux. Lệnh dưới đây chạy từ thư mục `algoventure-admin`:
+Máy mới cần Node.js 22.12 trở lên và npm. Clone [AlgoVenture_Backend](../../AlgoVenture_Backend/README.md) cùng cấp với repo AdminUI. Cấu hình kết nối Neon trong `.env` của Backend và chạy `AlgoVentureApplication` bằng JDK 21. Sau đó chạy các lệnh sau từ thư mục `algoventure-admin`.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Mặc định mở Portal tại `http://127.0.0.1:5174` và Vite proxy `/api` tới `127.0.0.1:8081`. Đổi các địa chỉ trong file `AlgoVenture_Backend/.env` của repo Backend cùng cấp với AdminUI. Chạy `npm run dev:vercel` để dùng backend Production từ máy local. Xem [cấu hình triển khai Portal trên Vercel](../README.md#kết-nối-portal-với-backend-vercel).
+Mở Portal tại `http://127.0.0.1:5174`. Cả `npm run dev` và `npm run preview` đều chuyển tiếp `/api` tới backend local ở `http://127.0.0.1:8081`. Có thể đổi địa chỉ và cổng trong `AlgoVenture_Backend/.env`.
 
 Luồng Instructor theo UC9: chọn lớp → tạo/giao bộ thử thách → theo dõi tiến độ → xem phân tích hoặc xuất kết quả. Danh sách lớp có lối tắt giao thử thách và xem tiến độ. Khi chuyển giữa các mục trong lớp, lớp đang chọn được giữ trong URL. Có thể xuất CSV trực tiếp từ trang lớp hoặc tiến độ; trang xuất kết quả cung cấp thêm JSON.
 
