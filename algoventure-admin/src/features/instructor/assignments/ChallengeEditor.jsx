@@ -1,8 +1,8 @@
 import { useActionToast } from "../../../shared/components/useActionToast";
 import { useText } from "../../../preferences/preferencesContext";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import InstructorLink from "../workspace/InstructorLink";
-import { BookOpen, Check } from "lucide-react";
+import { BookOpen, Check, Send } from "lucide-react";
 import { PageHeader } from "../workspace/PageHeader";
 import InstructorBackLink from "../workspace/InstructorBackLink";
 import { useInstructorNavigation } from "../workspace/useInstructorNavigation";
@@ -10,6 +10,10 @@ import { getLevel } from "../../../shared/curriculum/curriculumCatalog";
 import { TopicPicker } from "../../../shared/components/TopicPicker";
 import { useClassrooms } from "../workspace/useClassrooms";
 import ClassroomWorkSettings from "../workspace/ClassroomWorkSettings";
+import StudentRecipientPicker from "../workspace/StudentRecipientPicker";
+import { eligibleStudentIds, selectedStudentIds } from "../workspace/studentRecipients";
+import { workSettings } from "../workspace/classroomWorkPolicy";
+import { pendingDelivery } from "./deliveryIntent";
 
 import { sortingLessons } from "../../../shared/curriculum/sortOrder.js";
 import { collectionOperations, collectionChallenges } from "../../../shared/curriculum/collectionLessons.js";
@@ -22,7 +26,7 @@ const lessonsWithStartingValues = new Set([
 export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, initialClassId, existing, templateMode = false }) {
   const text = useText();
   const toast = useActionToast();
-  const { topics, lessonName, duplicateAssignmentTemplate } = useClassrooms();
+  const { topics, lessonName, students, instructor, duplicateAssignmentTemplate, deliverAssignment, refresh } = useClassrooms();
   const { finish } = useInstructorNavigation();
   const [form, setForm] = useState(
     () =>
@@ -38,11 +42,19 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
   const [titleError, setTitleError] = useState("");
   const titleErrorId = useId();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [assigning, setAssigning] = useState(false);
+  const [selection, setSelection] = useState(null);
+  const submitting = useRef(false);
+  const savedTemplate = useRef(null);
   const [topicIds, setTopicIds] = useState(() => topics
     .filter((topic) => topic.lessons.some(([id]) => existing?.lessonIds.includes(id)))
     .map((topic) => topic.id));
   const classId = form.classId;
   const classroom = classes.find(item => item.id === classId);
+  const activeClasses = classes.filter((item) => !item.archivedAt);
+  const roster = students.filter((student) => student.classId === classId);
+  const eligible = eligibleStudentIds(roster);
+  const selected = selectedStudentIds(eligible, selection);
   const lessonGroups = topics.filter((topic) => topicIds.includes(topic.id));
   const availableLessonIds = lessonGroups.flatMap((topic) => topic.lessons.map(([id]) => id));
   const selectedLessonIds = new Set(form.lessonIds);
@@ -50,7 +62,7 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
   const readOnly = !templateMode || Boolean(existing?.locked);
   const canEnterContent = templateMode || Boolean(classroom);
   function update(field, value) {
-    setForm((previous) => ({ ...previous, [field]: value }));
+    setForm((previous) => ({ ...previous, [field]: value, ...(field === "due" && !value ? { dueTime: "" } : {}) }));
     if (field === "title") setTitleError("");
   }
   function selectTopics(ids) {
@@ -59,35 +71,71 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
       .flatMap((topic) => topic.lessons.map(([id]) => id)));
     setForm((previous) => ({ ...previous, lessonIds: previous.lessonIds.filter((id) => allowed.has(id)) }));
   }
-  async function save(event) {
-    event.preventDefault();
-    if (readOnly || isSubmitting || !form.lessonIds.length) return;
+  function templateValues() {
     const title = form.title.trim();
-    setTitleError("");
-    if (!title) {
-      setTitleError("Hãy nhập tên bộ thử thách.");
-      return;
+    setTitleError(title ? "" : "Hãy nhập tên bộ thử thách.");
+    if (!title || !form.lessonIds.length) return null;
+    const lessonConfigs = structuredClone(Object.fromEntries(Object.entries(form.lessonConfigs ?? {})
+      .filter(([id]) => form.lessonIds.includes(id))));
+    for (const [id, config] of Object.entries(lessonConfigs)) {
+      if (collectionOperations.has(id)) config.difficulty = "easy";
+      if (typeof config.input === "string") {
+        if (!/^\s*-?\d+(?:[\s,]+-?\d+)*\s*$/.test(config.input))
+          throw new Error("Nhập chuỗi số nguyên, cách nhau bằng dấu phẩy hoặc khoảng trắng.");
+        config.input = config.input.trim().split(/[\s,]+/).map(Number);
+      }
+      if (config.input && (config.input.length < 2 || config.input.length > 8 || config.input.some(n => !Number.isInteger(n) || n < -99 || n > 99)))
+        throw new Error("Chuỗi gồm 2–8 số nguyên từ -99 đến 99.");
     }
+    return { title, description: form.description, algorithmIds: form.lessonIds, algorithmConfigs: lessonConfigs };
+  }
+
+  function openAssignment() {
+    try {
+      if (templateValues()) setAssigning(true);
+    } catch (failure) {
+      toast(failure.message, true);
+    }
+  }
+
+  async function save(event, deliver = false) {
+    event.preventDefault();
+    if (readOnly || submitting.current || (deliver && (!classroom || classroom.archivedAt || !form.due || !selected.length))) return;
+    submitting.current = true;
     setIsSubmitting(true);
     try {
-      const lessonConfigs = structuredClone(Object.fromEntries(Object.entries(form.lessonConfigs ?? {}).filter(([id]) => form.lessonIds.includes(id))));
-      for (const [id, config] of Object.entries(lessonConfigs)) {
-        if (collectionOperations.has(id)) config.difficulty = "easy";
-        if (typeof config.input === "string") {
-          if (!/^\s*-?\d+(?:[\s,]+-?\d+)*\s*$/.test(config.input)) throw new Error("Nhập chuỗi số nguyên, cách nhau bằng dấu phẩy hoặc khoảng trắng.");
-          config.input = config.input.trim().split(/[\s,]+/).map(Number);
-        }
-        if (config.input && (config.input.length < 2 || config.input.length > 8 || config.input.some(n => !Number.isInteger(n) || n < -99 || n > 99))) throw new Error("Chuỗi gồm 2–8 số nguyên từ -99 đến 99.");
+      const values = templateValues();
+      if (!values) return;
+      if (deliver) setSelection(selected);
+      const fingerprint = JSON.stringify(values);
+      if (savedTemplate.current?.fingerprint !== fingerprint) {
+        const template = await saveAssignmentTemplate(values, savedTemplate.current?.id ?? existing?.id);
+        savedTemplate.current = { id: template.id, fingerprint };
       }
-      await saveAssignmentTemplate({
-        title, description: form.description, algorithmIds: form.lessonIds, algorithmConfigs: lessonConfigs,
-      }, existing?.id);
-      const message = text("Đã lưu bản nháp.");
-      finish({ message });
+      if (!deliver) {
+        finish({ message: text("Đã lưu bản nháp.", "Draft saved.") });
+        return;
+      }
+      const delivery = { assignmentTemplateId: savedTemplate.current.id, due: form.due,
+        ...workSettings(form), recipientUserIds: selected };
+      const intent = pendingDelivery(window.sessionStorage, instructor.id, classId, delivery);
+      const assignment = await deliverAssignment(classId, { ...delivery, deliveryRequestId: intent.id });
+      intent.acknowledge();
+      const recipientLabel = assignment.recipientCount === 1 ? "student" : "students";
+      finish({
+        to: `/instructor/classes/${classId}?tab=assignments`,
+        message: text(`Đã giao bộ thử thách cho ${assignment.recipientCount} sinh viên.`,
+          `Challenge set assigned to ${assignment.recipientCount} ${recipientLabel}.`),
+      });
     } catch (failure) {
-      if (failure.fields?.title) setTitleError(failure.fields.title);
+      if (failure.fields?.title) {
+        setTitleError(failure.fields.title);
+        setAssigning(false);
+      }
       toast(failure.fields?.title ?? failure.message, true);
+      if (deliver && (failure.status === 400 || failure.status === 409)) await refresh();
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   }
@@ -104,6 +152,40 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
     } finally {
       setIsSubmitting(false);
     }
+  }
+  if (assigning) {
+    return (
+      <div className="instructor-authoring mx-auto max-w-6xl">
+        <PageHeader title={text("Chọn sinh viên", "Select students")} />
+        <form onSubmit={(event) => void save(event, true)}>
+          <fieldset className="instructor-compact-panel panel space-y-5 p-5" disabled={isSubmitting}>
+            <p className="font-semibold">{form.title}</p>
+            <label>
+              <span className="field-label">{text("Lớp học", "Classroom")}</span>
+              <select className="field" required value={classId ?? ""} onChange={(event) => {
+                update("classId", event.target.value);
+                setSelection(null);
+              }}>
+                <option value="">{text("Chọn lớp học", "Select a classroom")}</option>
+                {activeClasses.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            {classroom && !classroom.archivedAt && (
+              <StudentRecipientPicker students={roster} eligible={eligible} selected={selected} onChange={setSelection} />
+            )}
+            <ClassroomWorkSettings values={form} onChange={update} required />
+            <div className="instructor-action-bar">
+              <button type="button" className="btn-secondary" onClick={() => setAssigning(false)}>
+                {text("Quay lại nội dung", "Back to challenge editor")}
+              </button>
+              <button type="submit" className="btn-primary" disabled={!selected.length || !classroom || classroom.archivedAt}>
+                <Send size={16} aria-hidden="true" />{isSubmitting ? text("Đang lưu…") : text("Xác nhận giao thử thách", "Assign challenge set")}
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      </div>
+    );
   }
   return (
     <div className="mx-auto max-w-6xl">
@@ -215,8 +297,11 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
           )}
           {!readOnly && (
             <div className="flex flex-wrap gap-3">
-              <button type="submit" className="btn-primary" disabled={!form.lessonIds.length || isSubmitting}>
-                <Check size={17} />{isSubmitting ? text("Đang lưu…") : text("Lưu bộ thử thách", "Save challenge set")}
+              <button type="submit" className="btn-secondary" disabled={!form.lessonIds.length || isSubmitting}>
+                <Check size={17} />{isSubmitting ? text("Đang lưu…") : text("Lưu bản nháp", "Save draft")}
+              </button>
+              <button type="button" className="btn-primary" disabled={!form.lessonIds.length || isSubmitting} onClick={openAssignment}>
+                <Send size={16} />{text("Giao cho lớp", "Assign to class")}
               </button>
               <InstructorBackLink plain className="btn-secondary">{text("Hủy", "Cancel")}</InstructorBackLink>
             </div>

@@ -2,7 +2,7 @@ import { useActionToast } from "../../../shared/components/useActionToast";
 import { useText } from "../../../preferences/preferencesContext";
 import { Navigate, useLocation, useParams } from "react-router-dom";
 import { useState } from "react";
-import { Lock, Pencil } from "lucide-react";
+import { Lock, Pencil, Send } from "lucide-react";
 import { PageHeader } from "../workspace/PageHeader";
 import InstructorBackLink from "../workspace/InstructorBackLink";
 import InstructorLink from "../workspace/InstructorLink";
@@ -76,15 +76,14 @@ function QuizDetailContent({ classroom, quiz, showQuestions }) {
         )}
         {quiz.status !== "Draft" && <InstructorLink className="btn-secondary" to={showQuestions ? "?" : "?tab=questions"}
           replace>{showQuestions ? text("Xem nội dung quiz", "View quiz content") : text("Kết quả theo câu hỏi", "Results by question")}</InstructorLink>}
-        {canEditQuiz(quiz, classroom.archivedAt) && (
-          <InstructorLink
-            className="btn-primary"
-            to={`/instructor/classes/${classroom.id}/quizzes/${quiz.id}/edit`}
-          >
-            <Pencil size={16} />
-            {text("Chỉnh sửa bản nháp")}
+        {canEditQuiz(quiz, classroom.archivedAt) && <>
+          <InstructorLink className="btn-secondary" to={`/instructor/classes/${classroom.id}/quizzes/${quiz.id}/edit`}>
+            <Pencil size={16} />{text("Chỉnh sửa bản nháp")}
           </InstructorLink>
-        )}
+          <InstructorLink className="btn-primary" to={`/instructor/classes/${classroom.id}/quizzes/${quiz.id}/edit?assign=1`}>
+            <Send size={16} />{text("Giao cho lớp", "Assign to class")}
+          </InstructorLink>
+        </>}
         {quiz.status === "Published" && !quiz.archivedAt && !classroom.archivedAt && (
           <button type="button" className="btn-secondary" disabled={closing} onClick={close}>
             <Lock aria-hidden="true" size={16} />
@@ -106,6 +105,7 @@ function QuizDetailContent({ classroom, quiz, showQuestions }) {
           </span>
           <span>{quiz.due ? `${text("Hạn (UTC+7)")} · ${quiz.due.split("-").reverse().join("/") + (quiz.dueTime ? " " + quiz.dueTime.slice(0, 5) : "")}` : text("Chưa đặt hạn")}</span>
           <span>{text("Nộp một lần", "One submission")}</span>
+          {quiz.recipientCount != null && <span>{quiz.recipientCount} {text("sinh viên nhận bài", quiz.recipientCount === 1 ? "recipient" : "recipients")}</span>}
         </div>
         {quiz.description && (
           <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">

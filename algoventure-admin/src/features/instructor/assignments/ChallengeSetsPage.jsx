@@ -19,7 +19,7 @@ export default function ChallengeSetsPage() {
     if (!assignmentTemplateId || template) {
       const existing = template && { ...template, lessonIds: template.algorithmIds, lessonConfigs: template.algorithmConfigs };
       return <ChallengeEditor key={assignmentTemplateId ?? "new-template"} existing={existing}
-        saveAssignmentTemplate={saveAssignmentTemplate} templateMode />;
+        classes={classes} saveAssignmentTemplate={saveAssignmentTemplate} templateMode />;
     }
   }
   const existing = assignments.find(item => item.id === editingId);
