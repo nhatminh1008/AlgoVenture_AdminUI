@@ -1,3 +1,4 @@
+import { dueLabel } from "../workspace/classroomWorkPolicy";
 import { useActionToast } from "../../../shared/components/useActionToast";
 import Pagination from "../../../shared/components/Pagination";
 import RecordTable from "../../../shared/components/RecordTable";
@@ -45,7 +46,7 @@ export default function ClassQuizzes({ classId }) {
     ...(!classId ? [{ key: "class", title: text("Lớp học"), render: (quiz) => classes.find((item) => item.id === quiz.classId)?.name }] : []),
     { key: "questions", title: text("Số câu hỏi"), render: (quiz) => quiz.questions.length },
     { key: "points", title: text("Tổng điểm"), render: (quiz) => quiz.questions.reduce((sum, question) => sum + question.points, 0) },
-    { key: "due", title: text("Hạn hoàn thành"), render: (quiz) => quiz.due || text("Chưa đặt") },
+    { key: "due", title: text("Hạn hoàn thành"), render: (quiz) => dueLabel(quiz) || text("Chưa đặt") },
     {
       key: "status", title: text("Trạng thái"),
       render: (quiz) => {

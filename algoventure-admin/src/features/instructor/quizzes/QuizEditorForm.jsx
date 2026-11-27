@@ -12,6 +12,8 @@ import { useClassrooms } from "../workspace/useClassrooms";
 import { createQuestion, translateQuizError, validateQuiz, MAX_QUESTIONS } from "./quizValidation";
 import QuizPreview from "./QuizPreview";
 import QuizQuestionEditor from "./QuizQuestionEditor";
+import ClassroomWorkSettings from "../workspace/ClassroomWorkSettings";
+import { validAttemptLimit, workSettings } from "../workspace/classroomWorkPolicy";
 
 export default function QuizEditorForm({ classroom, existing }) {
   const text = useText();
@@ -38,7 +40,7 @@ export default function QuizEditorForm({ classroom, existing }) {
   const preview = controls.params.get("preview") === "1" && !validateQuiz({ ...form, status: "Published" }, classroom);
 
   function update(field, value) {
-    setForm((previous) => ({ ...previous, [field]: value }));
+    setForm((previous) => ({ ...previous, [field]: value, ...(field === "due" && !value ? { dueTime: "" } : {}) }));
   }
   function updateQuestion(id, values) {
     setForm((previous) => ({
@@ -58,7 +60,11 @@ export default function QuizEditorForm({ classroom, existing }) {
   }
   async function save(status) {
     if (isSaving) return;
-    const values = { ...form, status };
+    const values = { ...form, ...workSettings(form, true), status };
+    if (!validAttemptLimit(values.maxAttempts)) {
+      toast(text("Số lượt tối đa phải là số nguyên từ 1 đến 100.", "Maximum attempts must be a whole number from 1 to 100."), true);
+      return;
+    }
     const validation = validateQuiz(values, classroom);
     if (validation) {
       toast(translateQuizError(validation, text), true);
@@ -173,16 +179,7 @@ export default function QuizEditorForm({ classroom, existing }) {
                 placeholder={text("Nội dung và mục tiêu của bộ câu hỏi...")}
               />
             </label>
-            <label className="block">
-              <span className="field-label">{text("Hạn hoàn thành (tùy chọn)")}</span>
-              <input
-                type="date"
-                className="field sm:max-w-64"
-                disabled={isSaving}
-                value={form.due}
-                onChange={(event) => update("due", event.target.value)}
-              />
-            </label>
+            <ClassroomWorkSettings values={form} onChange={update} disabled={isSaving} quiz />
           </section>
           <aside className="quiz-editor-summary min-w-0 space-y-5">
             <section className="instructor-compact-panel panel p-5">

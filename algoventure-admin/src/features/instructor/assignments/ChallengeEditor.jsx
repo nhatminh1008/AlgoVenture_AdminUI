@@ -9,6 +9,7 @@ import { useInstructorNavigation } from "../workspace/useInstructorNavigation";
 import { getLevel } from "../../../shared/curriculum/curriculumCatalog";
 import { TopicPicker } from "../../../shared/components/TopicPicker";
 import { useClassrooms } from "../workspace/useClassrooms";
+import ClassroomWorkSettings from "../workspace/ClassroomWorkSettings";
 
 import { sortingLessons } from "../../../shared/curriculum/sortOrder.js";
 import { collectionOperations, collectionChallenges } from "../../../shared/curriculum/collectionLessons.js";
@@ -201,17 +202,7 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
                 onChange={(e) => update("description", e.target.value)}
               />
             </label>
-            {!templateMode && <div className="grid gap-4 sm:grid-cols-2">
-              <label>
-                <span className="field-label">{text("Hạn hoàn thành")}</span>
-                <input
-                  type="date"
-                  className="field"
-                  value={form.due}
-                  onChange={(e) => update("due", e.target.value)}
-                />
-              </label>
-            </div>}
+            {!templateMode && <ClassroomWorkSettings values={form} onChange={update} disabled={readOnly} required />}
           </fieldset>
           {readOnly && (
             <p className="text-xs leading-5 text-slate-500">

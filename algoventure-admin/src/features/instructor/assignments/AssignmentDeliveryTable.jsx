@@ -1,3 +1,4 @@
+import { dueLabel } from "../workspace/classroomWorkPolicy";
 import { useText } from "../../../preferences/preferencesContext";
 import Pagination from "../../../shared/components/Pagination";
 import RecordTable from "../../../shared/components/RecordTable";
@@ -12,7 +13,7 @@ export default function AssignmentDeliveryTable({ pagination, classroom, classes
     { key: "title", title: text("Bộ thử thách"), layout: "primary", render: (row) => <strong>{row.title}</strong> },
     ...(showClass ? [{ key: "class", title: text("Lớp học"), render: (row) => classes.find((item) => item.id === row.classId)?.name }] : []),
     { key: "lessons", title: text("Mục thực hành"), render: (row) => row.lessonIds.length },
-    { key: "due", title: text("Hạn (UTC+7)"), render: (row) => row.due || text("Chưa đặt") },
+    { key: "due", title: text("Hạn (UTC+7)"), render: (row) => dueLabel(row) || text("Chưa đặt") },
     { key: "recipients", title: text("Người nhận", "Recipients"), render: (row) => row.status === "Draft" ? "—" : row.recipientCount },
     {
       key: "status", title: text("Trạng thái"),

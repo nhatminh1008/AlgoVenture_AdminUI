@@ -16,6 +16,8 @@ import InstructorLink from "../workspace/InstructorLink";
 import { useInstructorParams } from "../workspace/useInstructorParams";
 import { getDeliveredRecipientIds } from "../workspace/instructorWorkspaceService";
 import { pendingDelivery } from "./deliveryIntent";
+import ClassroomWorkSettings from "../workspace/ClassroomWorkSettings";
+import { workSettings } from "../workspace/classroomWorkPolicy";
 
 export default function AssignChallengePage() {
   const { classId } = useParams();
@@ -35,7 +37,8 @@ function ChallengeDelivery({ classroomId }) {
   const [selectedTemplate, setSelectedTemplate] = useState(stepTemplate ?? "");
   const assignmentTemplateId = stepTemplate ?? selectedTemplate;
   const [recipientUserIds, setRecipientUserIds] = useState(null);
-  const [due, setDue] = useState("");
+  const [settings, setSettings] = useState({ due: "" });
+  const due = settings.due;
   const query = controls.params.get("q") ?? "";
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitting = useRef(false);
@@ -78,6 +81,10 @@ function ChallengeDelivery({ classroomId }) {
     },
   ];
 
+  function updateSetting(field, value) {
+    setSettings((previous) => ({ ...previous, [field]: value, ...(field === "due" && !value ? { dueTime: "" } : {}) }));
+  }
+
   function next() {
     setRecipientUserIds(null);
     const params = new URLSearchParams(controls.params);
@@ -97,7 +104,7 @@ function ChallengeDelivery({ classroomId }) {
   async function deliver(event) {
     event.preventDefault();
     if (!user?.id || !selected || !classroom || classroom.archivedAt || !due || !selectedUserIds.length || submitting.current) return;
-    const values = { assignmentTemplateId, due, recipientUserIds: [...selectedUserIds].sort() };
+    const values = { assignmentTemplateId, due, ...workSettings(settings), recipientUserIds: [...selectedUserIds].sort() };
     submitting.current = true;
     setIsSubmitting(true);
     try {
@@ -175,10 +182,7 @@ function ChallengeDelivery({ classroomId }) {
                 </ul>
               </div>
             ) : <p className="text-sm text-portal-muted">{text("Chưa có sinh viên tham gia")}</p>)}
-            <label className="block max-w-xs">
-              <span className="field-label">{text("Hạn hoàn thành")}</span>
-              <input type="date" className="field" value={due} required onChange={(event) => setDue(event.target.value)} />
-            </label>
+            <ClassroomWorkSettings values={settings} onChange={updateSetting} required />
             <div className="instructor-action-bar">
               <InstructorBackLink plain className="btn-secondary">{text("Hủy", "Cancel")}</InstructorBackLink>
               <button className="btn-primary" type="submit" disabled={!selectedUserIds.length}>
