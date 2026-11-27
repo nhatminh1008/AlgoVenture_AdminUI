@@ -1,6 +1,6 @@
 import { useText } from "../../../preferences/preferencesContext";
 
-export default function StudentRecipientPicker({ students, eligible, selected, onChange }) {
+export default function StudentRecipientPicker({ students, eligible, selected, onChange, quiz = false }) {
   const text = useText();
   const eligibleIds = new Set(eligible);
   const selectedIds = new Set(selected);
@@ -17,7 +17,9 @@ export default function StudentRecipientPicker({ students, eligible, selected, o
       </label>
       {!eligible.length && (
         <p className="text-sm text-portal-muted">
-          {text("Tất cả sinh viên trong lớp đã nhận bộ này.", "All students in this class have received this set.")}
+          {quiz
+            ? text("Tất cả sinh viên trong lớp đã nhận quiz này.", "All students in this class have received this quiz.")
+            : text("Tất cả sinh viên trong lớp đã nhận bộ này.", "All students in this class have received this set.")}
         </p>
       )}
       <ul className="instructor-roster max-h-96 overflow-auto rounded-lg border">
@@ -31,7 +33,9 @@ export default function StudentRecipientPicker({ students, eligible, selected, o
                 <span>{student.name}</span>
                 <span className="text-sm text-portal-muted">{student.email}</span>
                 {!eligibleIds.has(student.userId) && (
-                  <span className="text-sm text-portal-muted">{text("Đã nhận bộ này", "Already received this set")}</span>
+                  <span className="text-sm text-portal-muted">{quiz
+                    ? text("Đã nhận quiz này", "Already received this quiz")
+                    : text("Đã nhận bộ này", "Already received this set")}</span>
                 )}
               </span>
             </label>

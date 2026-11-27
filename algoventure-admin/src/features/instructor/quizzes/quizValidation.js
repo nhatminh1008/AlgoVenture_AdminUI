@@ -3,6 +3,10 @@ export const MAX_QUESTIONS = 50;
 export function translateQuizError(message, text) {
   if (message === "Some selected students are no longer in this class. Review the recipient list.")
     return text("Một số sinh viên đã rời lớp. Hãy kiểm tra lại danh sách người nhận.", message);
+  if (message === "The quiz or classroom is no longer open for delivery.")
+    return text("Quiz hoặc lớp học đã ngừng nhận giao bổ sung.", message);
+  if (message === "This quiz is already available to the whole class.")
+    return text("Tất cả học viên trong lớp đã có quyền mở quiz này.", message);
   if (message === "The deadline must be in the future.")
     return text("Hạn hoàn thành phải ở trong tương lai.", message);
   const question = /^Câu (\d+): (.+)$/.exec(message);

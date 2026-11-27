@@ -8,7 +8,8 @@ import InstructorBackLink from "../workspace/InstructorBackLink";
 import InstructorLink from "../workspace/InstructorLink";
 import { useClassrooms } from "../workspace/useClassrooms";
 import QuizPreview from "./QuizPreview";
-import { canEditQuiz, getQuizStatusLabel } from "./quizStatus";
+import { canAddQuizRecipients, canEditQuiz, getQuizStatusLabel } from "./quizStatus";
+import QuizAdditionalRecipients from "./QuizAdditionalRecipients";
 import { progressResultsPath } from "../workspace/useInstructorNavigation";
 import QuizQuestionResults from "./QuizResults";
 
@@ -36,6 +37,10 @@ export default function QuizDetailPage() {
       state={location.state} replace />;
   }
 
+  if (params.get("tab") === "recipients") {
+    return <QuizAdditionalRecipients key={quiz.id} classroom={classroom} quiz={quiz}
+      available={canAddQuizRecipients(quiz, classroom.archivedAt)} />;
+  }
   return <QuizDetailContent key={quiz.id} classroom={classroom} quiz={quiz}
     showQuestions={quiz.status !== "Draft" && params.get("tab") === "questions"} />;
 }
@@ -84,6 +89,11 @@ function QuizDetailContent({ classroom, quiz, showQuestions }) {
             <Send size={16} />{text("Giao cho lớp", "Assign to class")}
           </InstructorLink>
         </>}
+        {canAddQuizRecipients(quiz, classroom.archivedAt) && (
+          <InstructorLink className="btn-primary" to="?tab=recipients">
+            <Send size={16} aria-hidden="true" />{text("Giao bổ sung", "Assign to more students")}
+          </InstructorLink>
+        )}
         {quiz.status === "Published" && !quiz.archivedAt && !classroom.archivedAt && (
           <button type="button" className="btn-secondary" disabled={closing} onClick={close}>
             <Lock aria-hidden="true" size={16} />

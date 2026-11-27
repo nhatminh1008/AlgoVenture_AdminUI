@@ -51,6 +51,16 @@ export function saveQuiz(values, id) {
   return saveInstructorRecord("quizzes", values, id);
 }
 
+export function fetchQuizRecipientOptions(classId, quizId) {
+  return api(`/instructor/classes/${encodeURIComponent(classId)}/quizzes/${encodeURIComponent(quizId)}/recipients`);
+}
+
+export function addQuizRecipients(classId, quizId, recipientUserIds) {
+  return api(`/instructor/classes/${encodeURIComponent(classId)}/quizzes/${encodeURIComponent(quizId)}/recipients`, {
+    method: "POST", body: { recipientUserIds },
+  });
+}
+
 export function deleteQuiz(id) {
   return api(`/instructor/quizzes/${id}`, { method: "DELETE" });
 }
