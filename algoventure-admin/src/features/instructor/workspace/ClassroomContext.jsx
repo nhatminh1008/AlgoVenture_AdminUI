@@ -42,6 +42,7 @@ export function ClassroomProvider({ children }) {
           : [...records, result],
       };
     });
+    if (collection === "quizzes" && result.status === "Published") await refresh();
     return result;
   }
   async function markQuizClosed(id) {
@@ -66,6 +67,7 @@ export function ClassroomProvider({ children }) {
       assignmentTemplates: previous.assignmentTemplates.map((template) =>
         template.id === values.assignmentTemplateId ? { ...template, locked: true } : template),
     }));
+    await refresh();
     return assignment;
   }
   if (!data)
