@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createQuestion, translateQuizError, validateQuiz } from "../src/features/instructor/quizzes/quizValidation.js";
 import { english } from "../src/preferences/english.js";
 import { gradeQuiz } from "../src/features/instructor/quizzes/quizPreviewScoring.js";
+import { canAddQuizRecipients } from "../src/features/instructor/quizzes/quizStatus.js";
 import {
   validateMaterialFile,
   MAX_FILE_SIZE,
@@ -17,6 +18,22 @@ test("quiz validation localizes the question number and message", () => {
     translateQuizError(message, (vi, en = english[vi]) => en ?? vi),
     "Question 1: enter a question prompt.",
   );
+});
+
+test("recipient supplementation is limited to open, scoped quizzes and their original UTC+7 deadline", () => {
+  const quiz = { ...fixture(), recipientCount: 1 };
+  assert.ok(canAddQuizRecipients(quiz));
+  assert.ok(!canAddQuizRecipients({ ...quiz, recipientCount: null }));
+  assert.ok(!canAddQuizRecipients({ ...quiz, status: "Draft" }));
+  assert.ok(!canAddQuizRecipients({ ...quiz, status: "Closed" }));
+  assert.ok(!canAddQuizRecipients({ ...quiz, archivedAt: "2026-11-27" }));
+  assert.ok(!canAddQuizRecipients(quiz, "2026-11-27"));
+  const timed = { ...quiz, due: "2026-11-28", dueTime: "21:30:00" };
+  assert.ok(canAddQuizRecipients(timed, null, Date.parse("2026-11-28T14:29:59Z")));
+  assert.ok(!canAddQuizRecipients(timed, null, Date.parse("2026-11-28T14:30:00Z")));
+  const dateOnly = { ...quiz, due: "2026-11-28" };
+  assert.ok(canAddQuizRecipients(dateOnly, null, Date.parse("2026-11-28T16:59:59Z")));
+  assert.ok(!canAddQuizRecipients(dateOnly, null, Date.parse("2026-11-28T17:00:00Z")));
 });
 
 function fixture() {

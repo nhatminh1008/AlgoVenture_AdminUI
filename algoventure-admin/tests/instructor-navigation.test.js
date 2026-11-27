@@ -56,6 +56,12 @@ test("direct links use route parents, including the student's quiz tab", () => {
   assert.equal(instructorParent(progress, "?classId=class-1&from=classes"), `${classroom}?tab=students`);
 });
 
+test("a direct supplemental assignment link returns to the same quiz", () => {
+  const detail = `${classroom}/quizzes/quiz-1`;
+  assert.equal(instructorParent(detail, "?tab=recipients"), detail);
+  assert.equal(instructorParent(detail, "?tab=recipients&from=quizzes"), detail + "?from=quizzes");
+});
+
 test("Back uses the immediately preceding entry and retains its URL after same-screen changes", () => {
   const list = { pathname: progress, search: "?classId=class-1&q=student&studentPage=1", key: "list", hash: "" };
   const details = { pathname: student, search: "?tab=quizzes&from=progress", state: instructorChildState(list, 5) };

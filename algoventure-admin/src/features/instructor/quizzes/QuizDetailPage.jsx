@@ -2,13 +2,14 @@ import { useActionToast } from "../../../shared/components/useActionToast";
 import { useText } from "../../../preferences/preferencesContext";
 import { Navigate, useLocation, useParams } from "react-router-dom";
 import { useState } from "react";
-import { Lock, Pencil } from "lucide-react";
+import { Lock, Pencil, Send } from "lucide-react";
 import { PageHeader } from "../workspace/PageHeader";
 import InstructorBackLink from "../workspace/InstructorBackLink";
 import InstructorLink from "../workspace/InstructorLink";
 import { useClassrooms } from "../workspace/useClassrooms";
 import QuizPreview from "./QuizPreview";
-import { canEditQuiz, getQuizStatusLabel } from "./quizStatus";
+import { canAddQuizRecipients, canEditQuiz, getQuizStatusLabel } from "./quizStatus";
+import QuizAdditionalRecipients from "./QuizAdditionalRecipients";
 import { progressResultsPath } from "../workspace/useInstructorNavigation";
 import QuizQuestionResults from "./QuizResults";
 
@@ -36,6 +37,10 @@ export default function QuizDetailPage() {
       state={location.state} replace />;
   }
 
+  if (params.get("tab") === "recipients") {
+    return <QuizAdditionalRecipients key={quiz.id} classroom={classroom} quiz={quiz}
+      available={canAddQuizRecipients(quiz, classroom.archivedAt)} />;
+  }
   return <QuizDetailContent key={quiz.id} classroom={classroom} quiz={quiz}
     showQuestions={quiz.status !== "Draft" && params.get("tab") === "questions"} />;
 }
@@ -76,13 +81,17 @@ function QuizDetailContent({ classroom, quiz, showQuestions }) {
         )}
         {quiz.status !== "Draft" && <InstructorLink className="btn-secondary" to={showQuestions ? "?" : "?tab=questions"}
           replace>{showQuestions ? text("Xem nội dung quiz", "View quiz content") : text("Kết quả theo câu hỏi", "Results by question")}</InstructorLink>}
-        {canEditQuiz(quiz, classroom.archivedAt) && (
-          <InstructorLink
-            className="btn-primary"
-            to={`/instructor/classes/${classroom.id}/quizzes/${quiz.id}/edit`}
-          >
-            <Pencil size={16} />
-            {text("Chỉnh sửa bản nháp")}
+        {canEditQuiz(quiz, classroom.archivedAt) && <>
+          <InstructorLink className="btn-secondary" to={`/instructor/classes/${classroom.id}/quizzes/${quiz.id}/edit`}>
+            <Pencil size={16} />{text("Chỉnh sửa bản nháp")}
+          </InstructorLink>
+          <InstructorLink className="btn-primary" to={`/instructor/classes/${classroom.id}/quizzes/${quiz.id}/edit?assign=1`}>
+            <Send size={16} />{text("Giao cho lớp", "Assign to class")}
+          </InstructorLink>
+        </>}
+        {canAddQuizRecipients(quiz, classroom.archivedAt) && (
+          <InstructorLink className="btn-primary" to="?tab=recipients">
+            <Send size={16} aria-hidden="true" />{text("Giao bổ sung", "Assign to more students")}
           </InstructorLink>
         )}
         {quiz.status === "Published" && !quiz.archivedAt && !classroom.archivedAt && (
@@ -104,7 +113,9 @@ function QuizDetailContent({ classroom, quiz, showQuestions }) {
             {quiz.questions.reduce((sum, question) => sum + question.points, 0)}{" "}
             {text("điểm")}
           </span>
-          <span>{quiz.due ? `${text("Hạn (UTC+7)")} · ${quiz.due.split("-").reverse().join("/")}` : text("Chưa đặt hạn")}</span>
+          <span>{quiz.due ? `${text("Hạn (UTC+7)")} · ${quiz.due.split("-").reverse().join("/") + (quiz.dueTime ? " " + quiz.dueTime.slice(0, 5) : "")}` : text("Chưa đặt hạn")}</span>
+          <span>{text("Nộp một lần", "One submission")}</span>
+          {quiz.recipientCount != null && <span>{quiz.recipientCount} {text("sinh viên nhận bài", quiz.recipientCount === 1 ? "recipient" : "recipients")}</span>}
         </div>
         {quiz.description && (
           <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">

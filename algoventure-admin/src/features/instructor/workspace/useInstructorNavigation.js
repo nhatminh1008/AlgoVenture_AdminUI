@@ -63,6 +63,7 @@ export function instructorParent(pathname, search = "") {
       return params.get("template") ? without("template") : withOrigin(`${classPath}?tab=assignments`);
     }
     if (area === "quizzes") {
+      if (resourceId && !kind && params.get("tab") === "recipients") return without("tab");
       if ((kind === "edit" || resourceId === "new") && params.has("preview")) return without("preview", "previewPage");
       if (kind === "edit") return withOrigin(`${classPath}/quizzes/${resourceId}`);
       return activePath === `${root}/quizzes`

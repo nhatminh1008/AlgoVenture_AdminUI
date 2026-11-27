@@ -5,6 +5,7 @@ import { useAuth } from "../../../auth/useAuth";
 import { createCurriculum } from "../../../shared/curriculum/curriculumCatalog";
 import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithErrorToast";
 import {
+  addQuizRecipients,
   closeQuiz,
   deleteAssignmentTemplate,
   deleteQuiz,
@@ -98,6 +99,8 @@ export function ClassroomProvider({ children }) {
         removeAssignmentTemplate: (id) => remove("assignmentTemplates", deleteAssignmentTemplate, id),
         deliverAssignment: deliver,
         saveQuiz: (v, id) => save("quizzes", saveQuiz, v, id),
+        addQuizRecipients: (classId, quizId, recipients) =>
+          save("quizzes", (body) => addQuizRecipients(classId, quizId, body), recipients, quizId),
         markQuizClosed,
         removeQuiz: (id) => remove("quizzes", deleteQuiz, id),
       }}

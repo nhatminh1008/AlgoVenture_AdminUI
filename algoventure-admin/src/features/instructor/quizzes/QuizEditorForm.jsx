@@ -2,7 +2,7 @@ import { useActionToast } from "../../../shared/components/useActionToast";
 import Pagination from "../../../shared/components/Pagination";
 import { usePagination } from "../../../shared/hooks/usePagination";
 import { useText } from "../../../preferences/preferencesContext";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useInstructorParams } from "../workspace/useInstructorParams";
 import { Eye, Plus, Save, Send } from "lucide-react";
 import { PageHeader } from "../workspace/PageHeader";
@@ -12,11 +12,15 @@ import { useClassrooms } from "../workspace/useClassrooms";
 import { createQuestion, translateQuizError, validateQuiz, MAX_QUESTIONS } from "./quizValidation";
 import QuizPreview from "./QuizPreview";
 import QuizQuestionEditor from "./QuizQuestionEditor";
+import ClassroomWorkSettings from "../workspace/ClassroomWorkSettings";
+import { workSettings } from "../workspace/classroomWorkPolicy";
+import StudentRecipientPicker from "../workspace/StudentRecipientPicker";
+import { eligibleStudentIds, selectedStudentIds } from "../workspace/studentRecipients";
 
 export default function QuizEditorForm({ classroom, existing }) {
   const text = useText();
   const toast = useActionToast();
-  const { saveQuiz } = useClassrooms();
+  const { saveQuiz, students, refresh } = useClassrooms();
   const classPath = `/instructor/classes/${classroom.id}`;
   const { open, finish } = useInstructorNavigation();
   const controls = useInstructorParams("editorPage");
@@ -35,10 +39,18 @@ export default function QuizEditorForm({ classroom, existing }) {
   );
   const pagination = usePagination(form.questions, form.id, controls);
   const [isSaving, setIsSaving] = useState(false);
+  const [assigning, setAssigning] = useState(() => controls.params.get("assign") === "1"
+    && existing && !validateQuiz({ ...existing, status: "Published" }, classroom));
+  const [selection, setSelection] = useState(null);
+  const submitting = useRef(false);
+  const publishIntents = useRef(new Map());
+  const roster = students.filter((student) => student.classId === classroom.id);
+  const eligible = eligibleStudentIds(roster);
+  const selected = selectedStudentIds(eligible, selection);
   const preview = controls.params.get("preview") === "1" && !validateQuiz({ ...form, status: "Published" }, classroom);
 
   function update(field, value) {
-    setForm((previous) => ({ ...previous, [field]: value }));
+    setForm((previous) => ({ ...previous, [field]: value, ...(field === "due" && !value ? { dueTime: "" } : {}) }));
   }
   function updateQuestion(id, values) {
     setForm((previous) => ({
@@ -56,25 +68,45 @@ export default function QuizEditorForm({ classroom, existing }) {
     ];
     update("questions", questions);
   }
+  function startAssignment() {
+    const validation = validateQuiz({ ...form, status: "Published" }, classroom);
+    if (validation) toast(translateQuizError(validation, text), true);
+    else setAssigning(true);
+  }
+
   async function save(status) {
-    if (isSaving) return;
-    const values = { ...form, status };
+    const publishing = status === "Published";
+    if (submitting.current || (publishing && !selected.length)) return;
+    const values = { ...form, ...workSettings(form), status };
     const validation = validateQuiz(values, classroom);
     if (validation) {
       toast(translateQuizError(validation, text), true);
       return;
     }
+    submitting.current = true;
     setIsSaving(true);
     try {
+      if (publishing) {
+        setSelection(selected);
+        values.recipientUserIds = [...selected].sort();
+        const intent = JSON.stringify(values);
+        if (!publishIntents.current.has(intent)) publishIntents.current.set(intent, crypto.randomUUID());
+        values.publishRequestId = publishIntents.current.get(intent);
+      }
       const quiz = await saveQuiz(values, existing?.id);
       const quizPath = `${classPath}/quizzes/${quiz.id}`;
+      const recipientLabel = quiz.recipientCount === 1 ? "student" : "students";
       finish({
-        to: existing ? undefined : quizPath,
-        message: status === "Published" ? text("Đã giao bộ câu hỏi cho lớp.") : text("Đã lưu bản nháp bộ câu hỏi."),
+        to: publishing || !existing ? quizPath : undefined,
+        message: publishing
+          ? text(`Đã giao quiz cho ${quiz.recipientCount} sinh viên.`, `Quiz assigned to ${quiz.recipientCount} ${recipientLabel}.`)
+          : text("Đã lưu bản nháp bộ câu hỏi."),
       });
     } catch (failure) {
       toast(translateQuizError(failure.message, text), true);
+      if (publishing && failure.status === 409) await refresh();
     } finally {
+      submitting.current = false;
       setIsSaving(false);
     }
   }
@@ -89,6 +121,28 @@ export default function QuizEditorForm({ classroom, existing }) {
       params.set("preview", "1");
       open(`${classPath}/quizzes/${existing ? `${existing.id}/edit` : "new"}?${params}`);
     }
+  }
+  if (assigning && !preview) {
+    return (
+      <div className="instructor-authoring mx-auto max-w-6xl">
+        <PageHeader title={text("Chọn sinh viên", "Select students")} />
+        <form onSubmit={(event) => { event.preventDefault(); void save("Published"); }}>
+          <fieldset className="instructor-compact-panel panel space-y-5 p-5" disabled={isSaving}>
+            <p className="font-semibold">{form.title} · {classroom.name}</p>
+            <StudentRecipientPicker students={roster} eligible={eligible} selected={selected} onChange={setSelection} />
+            <ClassroomWorkSettings values={form} onChange={update} quiz />
+            <div className="instructor-action-bar">
+              <button type="button" className="btn-secondary" onClick={() => setAssigning(false)}>
+                {text("Quay lại soạn câu hỏi", "Back to quiz editor")}
+              </button>
+              <button type="submit" className="btn-primary" disabled={!selected.length}>
+                <Send size={16} aria-hidden="true" />{isSaving ? text("Đang lưu…") : text("Xác nhận giao quiz", "Assign quiz")}
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      </div>
+    );
   }
   if (controls.params.has("preview") && !preview) {
     return <div className="panel p-8">
@@ -130,10 +184,10 @@ export default function QuizEditorForm({ classroom, existing }) {
             <button
               className="btn-primary"
               disabled={isSaving}
-              onClick={() => save("Published")}
+              onClick={startAssignment}
             >
               <Send size={16} />
-              {isSaving ? text("Đang lưu…") : text("Giao cho lớp")}
+              {isSaving ? text("Đang lưu…") : text("Giao cho lớp", "Assign to class")}
             </button>
           </div>
         )}
@@ -173,16 +227,7 @@ export default function QuizEditorForm({ classroom, existing }) {
                 placeholder={text("Nội dung và mục tiêu của bộ câu hỏi...")}
               />
             </label>
-            <label className="block">
-              <span className="field-label">{text("Hạn hoàn thành (tùy chọn)")}</span>
-              <input
-                type="date"
-                className="field sm:max-w-64"
-                disabled={isSaving}
-                value={form.due}
-                onChange={(event) => update("due", event.target.value)}
-              />
-            </label>
+            <ClassroomWorkSettings values={form} onChange={update} disabled={isSaving} quiz />
           </section>
           <aside className="quiz-editor-summary min-w-0 space-y-5">
             <section className="instructor-compact-panel panel p-5">
