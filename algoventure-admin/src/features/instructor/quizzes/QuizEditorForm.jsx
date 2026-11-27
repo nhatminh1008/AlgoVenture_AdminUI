@@ -13,7 +13,7 @@ import { createQuestion, translateQuizError, validateQuiz, MAX_QUESTIONS } from 
 import QuizPreview from "./QuizPreview";
 import QuizQuestionEditor from "./QuizQuestionEditor";
 import ClassroomWorkSettings from "../workspace/ClassroomWorkSettings";
-import { validAttemptLimit, workSettings } from "../workspace/classroomWorkPolicy";
+import { workSettings } from "../workspace/classroomWorkPolicy";
 
 export default function QuizEditorForm({ classroom, existing }) {
   const text = useText();
@@ -60,11 +60,7 @@ export default function QuizEditorForm({ classroom, existing }) {
   }
   async function save(status) {
     if (isSaving) return;
-    const values = { ...form, ...workSettings(form, true), status };
-    if (!validAttemptLimit(values.maxAttempts)) {
-      toast(text("Số lượt tối đa phải là số nguyên từ 1 đến 100.", "Maximum attempts must be a whole number from 1 to 100."), true);
-      return;
-    }
+    const values = { ...form, ...workSettings(form), status };
     const validation = validateQuiz(values, classroom);
     if (validation) {
       toast(translateQuizError(validation, text), true);

@@ -105,8 +105,7 @@ function QuizDetailContent({ classroom, quiz, showQuestions }) {
             {text("điểm")}
           </span>
           <span>{quiz.due ? `${text("Hạn (UTC+7)")} · ${quiz.due.split("-").reverse().join("/") + (quiz.dueTime ? " " + quiz.dueTime.slice(0, 5) : "")}` : text("Chưa đặt hạn")}</span>
-          <span>{text("Số lượt tối đa", "Maximum attempts")} · {quiz.allowRetake === false
-            ? 1 : (quiz.maxAttempts ?? text("Không giới hạn", "Unlimited"))}</span>
+          <span>{text("Nộp một lần", "One submission")}</span>
         </div>
         {quiz.description && (
           <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">

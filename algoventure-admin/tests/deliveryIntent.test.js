@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { pendingDelivery } from "../src/features/instructor/assignments/deliveryIntent.js";
+import { workSettings } from "../src/features/instructor/workspace/classroomWorkPolicy.js";
 
 function browserSession() {
   const data = new Map();
@@ -38,8 +39,17 @@ test("instructor, classroom, template, due date and recipient changes are indepe
     get("instructor", "another-class", delivery),
     get("instructor", "class", { ...delivery, assignmentTemplateId: "another-template" }),
     get("instructor", "class", { ...delivery, due: "2099-12-02" }),
+    get("instructor", "class", { ...delivery, dueTime: "21:30" }),
     get("instructor", "class", { ...delivery, recipientUserIds: ["a"] }),
   ];
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(get("instructor", "class", delivery), ids[0]);
+  assert.equal(get("instructor", "class", { ...delivery, maxAttempts: 9, allowRetake: true }), ids[0]);
+});
+
+test("classroom work sends the deadline time with a date and omits legacy attempt options", () => {
+  assert.deepEqual(workSettings({ ...delivery, dueTime: "00:00", maxAttempts: 9, allowRetake: true }),
+    { dueTime: "00:00" });
+  assert.deepEqual(workSettings({ ...delivery, dueTime: " " }), { dueTime: null });
+  assert.deepEqual(workSettings({ due: "", dueTime: "21:30" }), { dueTime: null });
 });
