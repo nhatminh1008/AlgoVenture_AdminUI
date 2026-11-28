@@ -7,6 +7,7 @@ import { AuthSessionContext } from "./AuthSessionContext";
 
 const portalAccessDenied = "Tài khoản của bạn không có quyền truy cập trang này.";
 const hasPortalAccess = (account) => ["admin", "instructor"].includes(account?.role);
+const sessionCheckCooldownMs = 60_000;
 
 export function AuthProvider({ children }) {
   const text = useText();
@@ -15,6 +16,7 @@ export function AuthProvider({ children }) {
   const [error, setError] = useState("");
   const [sessionNotice, setSessionNotice] = useState("");
   const currentUser = useRef(null);
+  const lastSessionCheckAt = useRef(-Infinity);
   const pendingLogin = useRef(false);
   const pendingLogout = useRef(null);
   const channel = useRef(null);
@@ -39,9 +41,12 @@ export function AuthProvider({ children }) {
       if (event.detail) setSessionNotice(event.detail);
     };
     async function checkSession({ forced = false, initial = false } = {}) {
-      if (!active || pendingLogin.current || pendingLogout.current || (!forced && (latestCheck || document.hidden))) return;
+      if (!active || pendingLogin.current || pendingLogout.current) return;
+      const now = performance.now();
+      if (!forced && (latestCheck || document.hidden || now - lastSessionCheckAt.current < sessionCheckCooldownMs)) return;
       const check = {};
       latestCheck = check;
+      lastSessionCheckAt.current = now;
       try {
         const account = await getCurrentUser();
         if (!active || latestCheck !== check || pendingLogin.current || pendingLogout.current) return;
@@ -64,8 +69,7 @@ export function AuthProvider({ children }) {
         }
       }
     }
-    const recheck = () => { if (currentUser.current) checkSession(); };
-    const timer = window.setInterval(recheck, 15000);
+    const recheck = () => { checkSession(); };
     const sessionChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("portal.auth") : null;
     channel.current = sessionChannel;
     function externalSessionChanged() {
@@ -84,14 +88,11 @@ export function AuthProvider({ children }) {
     }
     if (sessionChannel) sessionChannel.onmessage = externalSessionChanged;
     window.addEventListener("auth-expired", expired);
-    window.addEventListener("focus", recheck);
     document.addEventListener("visibilitychange", recheck);
     queueMicrotask(() => { if (active) checkSession({ forced: true, initial: true }); });
     return () => {
       active = false;
-      window.clearInterval(timer);
       window.removeEventListener("auth-expired", expired);
-      window.removeEventListener("focus", recheck);
       document.removeEventListener("visibilitychange", recheck);
       sessionChannel?.close();
       channel.current = null;
@@ -112,6 +113,7 @@ export function AuthProvider({ children }) {
       }
       setError("");
       setSessionNotice("");
+      lastSessionCheckAt.current = performance.now();
       applyUser(account);
       channel.current?.postMessage(null);
       return account;

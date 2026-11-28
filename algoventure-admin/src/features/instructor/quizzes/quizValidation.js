@@ -36,6 +36,10 @@ export function createQuestion() {
 export function validateQuiz(quiz, classroom) {
   if (!classroom || quiz.classId !== classroom.id)
     return "Không tìm thấy lớp bạn phụ trách.";
+  return validateQuizTemplate(quiz, quiz.status);
+}
+
+export function validateQuizTemplate(quiz, status) {
   if (
     typeof quiz.title !== "string" ||
     !quiz.title.trim() ||
@@ -44,12 +48,12 @@ export function validateQuiz(quiz, classroom) {
     return "Tên bộ câu hỏi cần có từ 1 đến 100 ký tự.";
   if (typeof quiz.description !== "string" || quiz.description.length > 1000)
     return "Hướng dẫn tối đa 1000 ký tự.";
-  if (!["Draft", "Published"].includes(quiz.status))
+  if (!["Draft", "Published"].includes(status))
     return "Trạng thái bộ câu hỏi không hợp lệ.";
   if (
-    !Array.isArray(quiz.materialIds) ||
+    quiz.materialIds !== undefined && (!Array.isArray(quiz.materialIds) ||
     quiz.materialIds.some((id) => typeof id !== "string") ||
-    new Set(quiz.materialIds).size !== quiz.materialIds.length
+    new Set(quiz.materialIds).size !== quiz.materialIds.length)
   )
     return "Danh sách tài liệu không hợp lệ.";
   if (
@@ -61,7 +65,7 @@ export function validateQuiz(quiz, classroom) {
     return "Hạn hoàn thành không hợp lệ.";
   if (!Array.isArray(quiz.questions) || quiz.questions.length > MAX_QUESTIONS)
     return `Mỗi bộ có tối đa ${MAX_QUESTIONS} câu hỏi.`;
-  if (quiz.status === "Published" && !quiz.questions.length)
+  if (status === "Published" && !quiz.questions.length)
     return "Thêm ít nhất một câu hỏi trước khi giao cho lớp.";
   const ids = new Set();
   for (const [index, question] of quiz.questions.entries()) {
@@ -111,7 +115,7 @@ export function validateQuiz(quiz, classroom) {
       question.points > 20
     )
       return prefix + "điểm phải là số nguyên từ 1 đến 20.";
-    if (quiz.status === "Published") {
+    if (status === "Published") {
       if (!question.prompt.trim()) return prefix + "nhập nội dung câu hỏi.";
       if (question.options.some((option) => !option.text.trim()))
         return prefix + "nhập nội dung cho tất cả lựa chọn.";

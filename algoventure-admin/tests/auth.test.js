@@ -5,10 +5,10 @@ import { loginDestination } from "../src/auth/authRoutes.js";
 test("return URLs stay within the authenticated role and retain query filters", () => {
   assert.equal(
     loginDestination("instructor", {
-      pathname: "/instructor/analytics",
+      pathname: "/instructor/progress",
       search: "?classId=sorting-basic",
     }),
-    "/instructor/analytics?classId=sorting-basic",
+    "/instructor/progress?classId=sorting-basic",
   );
   assert.equal(
     loginDestination("admin", { pathname: "/instructor/classes" }),

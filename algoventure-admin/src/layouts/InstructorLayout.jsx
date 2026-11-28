@@ -6,7 +6,6 @@ import {
   ClipboardList,
   ListChecks,
   TrendingUp,
-  BarChart2,
   Download,
 } from "lucide-react";
 import { ClassroomProvider } from "../features/instructor/workspace/ClassroomContext";
@@ -42,11 +41,6 @@ const InstructorLayout = () => {
       path: "/instructor/progress",
       name: text("Tiến độ học tập"), group: text("Theo dõi & báo cáo"),
       icon: <TrendingUp size={20} />,
-    },
-    {
-      path: "/instructor/analytics",
-      name: text("Phân tích lớp học"), group: text("Theo dõi & báo cáo"),
-      icon: <BarChart2 size={20} />,
     },
     {
       path: "/instructor/export",

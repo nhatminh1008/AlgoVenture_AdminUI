@@ -1,8 +1,10 @@
 import { useText } from "../../../preferences/preferencesContext";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { useId } from "react";
 
 export default function QuizQuestionEditor({
   question,
+  showChoiceErrors,
   index,
   isSaving,
   isLast,
@@ -11,6 +13,7 @@ export default function QuizQuestionEditor({
   onRemove,
 }) {
   const text = useText();
+  const choiceErrorId = useId();
   return (
     <section
       id={`question-${question.id}`}
@@ -80,27 +83,36 @@ export default function QuizQuestionEditor({
           {question.options.map((option, optionIndex) => {
             const letter = String.fromCharCode(65 + optionIndex);
             const isCorrect = question.correctOptionId === option.id;
+            const choiceInvalid = showChoiceErrors && !option.text.trim();
+            const errorId = `${choiceErrorId}-${optionIndex}`;
             return (
               <div
                 key={option.id}
                 className={`quiz-option grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl border p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] ${isCorrect ? "border-portal-line-strong bg-portal-lavender/50" : "border-slate-200"}`}
               >
                 <span className="text-xs font-bold text-slate-500">{letter}</span>
-                <input
-                  className="field min-w-0"
-                  aria-label={`${text("Lựa chọn", "Choice")} ${letter}`}
-                  maxLength={500}
-                  value={option.text}
-                  onChange={(event) =>
-                    onChange({
-                      options: question.options.map((item) =>
-                        item.id === option.id
-                          ? { ...item, text: event.target.value }
-                          : item,
-                      ),
-                    })
-                  }
-                />
+                <div className="col-start-2 row-start-1 min-w-0">
+                  <input
+                    className="field"
+                    aria-label={`${text("Lựa chọn", "Choice")} ${letter}`}
+                    aria-invalid={choiceInvalid ? true : undefined}
+                    aria-describedby={choiceInvalid ? errorId : undefined}
+                    maxLength={500}
+                    value={option.text}
+                    onChange={(event) =>
+                      onChange({
+                        options: question.options.map((item) =>
+                          item.id === option.id
+                            ? { ...item, text: event.target.value }
+                            : item,
+                        ),
+                      })
+                    }
+                  />
+                  {choiceInvalid && <p id={errorId} className="mt-1 text-sm text-red-700">
+                    {text("Hãy nhập nội dung cho lựa chọn này.", "Enter text for this choice.")}
+                  </p>}
+                </div>
                 <label className="quiz-option-correct col-span-2 col-start-2 row-start-2 inline-flex min-h-10 w-fit cursor-pointer items-center gap-2 text-sm font-medium text-portal-purple-strong sm:col-span-1 sm:col-start-3 sm:row-start-1">
                   <input
                     type="radio"

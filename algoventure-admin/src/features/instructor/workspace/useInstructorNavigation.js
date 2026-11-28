@@ -1,7 +1,7 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { useActionToast } from "../../../shared/components/useActionToast.js";
 
-const sections = new Set(["classes", "challenges", "quizzes", "progress", "analytics", "export"]);
+const sections = new Set(["classes", "challenges", "quizzes", "progress", "export"]);
 const root = "/instructor";
 const progressResultsBase = `${root}/progress/classes/`;
 
@@ -46,7 +46,7 @@ export function instructorDestination(to, activePath) {
 
 export function instructorParent(pathname, search = "") {
   const params = new URLSearchParams(search);
-  const [, , section, classId, area, resourceId, kind] = pathname.replace(/\/+$/, "").split("/");
+  const [, , section, classId, area, resourceId, kind, workId, subsection] = pathname.replace(/\/+$/, "").split("/");
   const classPath = `${root}/classes/${classId}`;
   const activePath = instructorActivePath(pathname, search);
   const withOrigin = (to) => instructorDestination(to, activePath);
@@ -54,6 +54,13 @@ export function instructorParent(pathname, search = "") {
     keys.forEach((key) => params.delete(key));
     return pathname + (params.size ? `?${params}` : "");
   };
+
+  if (section === "quizzes") {
+    if (params.has("preview")) return without("preview", "previewPage");
+    const targetClassId = params.get("classId");
+    if (classId) return `${root}/quizzes${targetClassId ? `?${new URLSearchParams({ classId: targetClassId })}` : ""}`;
+    if (targetClassId) return `${root}/classes/${encodeURIComponent(targetClassId)}?tab=quizzes`;
+  }
 
   if (section === "classes" && classId) {
     if (classId === "new") return activePath;
@@ -77,7 +84,9 @@ export function instructorParent(pathname, search = "") {
           ? without("attemptId", "answers")
           : withOrigin(`${student}?tab=quizzes`);
       }
-      if (kind === "assignments") return withOrigin(`${student}?tab=assignments`);
+      if (kind === "assignments") {
+        return withOrigin(subsection === "lessons" ? `${student}/assignments/${workId}` : `${student}?tab=assignments`);
+      }
       if (activePath === `${root}/progress`) {
         if (params.has("progressSearch")) {
           const query = new URLSearchParams(params.get("progressSearch"));

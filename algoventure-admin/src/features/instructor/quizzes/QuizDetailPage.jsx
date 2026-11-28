@@ -12,6 +12,8 @@ import { canAddQuizRecipients, canEditQuiz, getQuizStatusLabel } from "./quizSta
 import QuizAdditionalRecipients from "./QuizAdditionalRecipients";
 import { progressResultsPath } from "../workspace/useInstructorNavigation";
 import QuizQuestionResults from "./QuizResults";
+import { copyQuizToLibrary, quizTemplatePath } from "./quizTemplateService";
+import { useInstructorNavigation } from "../workspace/useInstructorNavigation";
 
 export default function QuizDetailPage() {
   const text = useText();
@@ -22,7 +24,8 @@ export default function QuizDetailPage() {
   const quiz = quizzes.find(
     (item) => item.id === quizId && item.classId === classId,
   );
-  if (!classroom || !quiz)
+  if (classroom && !quiz) return <Navigate replace to={quizTemplatePath(quizId, "edit", classId)} />;
+  if (!classroom)
     return (
       <div className="panel p-8">
         <h1 className="text-xl font-bold">
@@ -48,7 +51,21 @@ function QuizDetailContent({ classroom, quiz, showQuestions }) {
   const text = useText();
   const toast = useActionToast();
   const { markQuizClosed } = useClassrooms();
+  const { finish } = useInstructorNavigation();
   const [closing, setClosing] = useState(false);
+  const [copying, setCopying] = useState(false);
+
+  async function copyToLibrary() {
+    setCopying(true);
+    try {
+      const template = await copyQuizToLibrary(classroom.id, quiz.id);
+      finish({ to: quizTemplatePath(template.id, "edit"), message: text("Đã sao chép quiz vào thư viện.", "Quiz copied to the library.") });
+    } catch (failure) {
+      toast(failure.message, true);
+    } finally {
+      setCopying(false);
+    }
+  }
 
   async function close() {
     if (closing || !window.confirm(text(
@@ -81,6 +98,9 @@ function QuizDetailContent({ classroom, quiz, showQuestions }) {
         )}
         {quiz.status !== "Draft" && <InstructorLink className="btn-secondary" to={showQuestions ? "?" : "?tab=questions"}
           replace>{showQuestions ? text("Xem nội dung quiz", "View quiz content") : text("Kết quả theo câu hỏi", "Results by question")}</InstructorLink>}
+        {quiz.status !== "Draft" && <button type="button" className="btn-secondary" disabled={copying} onClick={() => void copyToLibrary()}>
+          {text("Sao chép vào thư viện", "Copy to quiz library")}
+        </button>}
         {canEditQuiz(quiz, classroom.archivedAt) && <>
           <InstructorLink className="btn-secondary" to={`/instructor/classes/${classroom.id}/quizzes/${quiz.id}/edit`}>
             <Pencil size={16} />{text("Chỉnh sửa bản nháp")}

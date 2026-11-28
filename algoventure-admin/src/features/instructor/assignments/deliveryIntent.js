@@ -1,6 +1,7 @@
 export function pendingDelivery(storage, instructorId, classroomId, values, createId = () => crypto.randomUUID()) {
-  const key = "algoventure.pending-delivery:" + JSON.stringify([
-    instructorId, classroomId, values.assignmentTemplateId, values.due, [...values.recipientUserIds].sort(),
+  const kind = values.quizTemplateId ? "pending-quiz-delivery" : "pending-delivery";
+  const key = `algoventure.${kind}:` + JSON.stringify([
+    instructorId, classroomId, values.quizTemplateId ?? values.assignmentTemplateId, values.due, [...values.recipientUserIds].sort(),
     values.dueTime ?? null,
   ]);
   const id = storage.getItem(key) ?? createId();

@@ -8,6 +8,14 @@ export function studentAssignmentPath(classId, enrollmentId, assignmentId) {
   return `${studentProgressPath(classId, enrollmentId)}/assignments/${encodeURIComponent(assignmentId)}`;
 }
 
+export function practiceHistoryPath(assignmentPath, lessonId) {
+  return `${assignmentPath}/lessons/${encodeURIComponent(lessonId)}/attempts`;
+}
+
+export function getPracticeHistory(path, page) {
+  return api(`${path}?${new URLSearchParams({ page })}`);
+}
+
 export function getStudentProgress(path, quizId) {
   return api(`${path}/progress${quizId ? `?${new URLSearchParams({ quizId })}` : ""}`);
 }

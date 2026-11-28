@@ -53,3 +53,14 @@ test("classroom work sends the deadline time with a date and omits legacy attemp
   assert.deepEqual(workSettings({ ...delivery, dueTime: " " }), { dueTime: null });
   assert.deepEqual(workSettings({ due: "", dueTime: "21:30" }), { dueTime: null });
 });
+
+test("quiz retries do not share request IDs with challenge sets or deliveries to another class", () => {
+  const session = browserSession();
+  const quiz = { quizTemplateId: delivery.assignmentTemplateId, due: delivery.due, recipientUserIds: delivery.recipientUserIds };
+  assert.equal(pendingDelivery(session, "instructor", "class", delivery, () => "challenge").id, "challenge");
+  const first = pendingDelivery(session, "instructor", "class", quiz, () => "quiz");
+  assert.equal(pendingDelivery(session, "instructor", "class", quiz, () => "unused").id, "quiz");
+  assert.equal(pendingDelivery(session, "instructor", "other-class", quiz, () => "other-quiz").id, "other-quiz");
+  first.acknowledge();
+  assert.equal(pendingDelivery(session, "instructor", "class", quiz, () => "new-quiz").id, "new-quiz");
+});

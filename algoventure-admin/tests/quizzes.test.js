@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createQuestion, translateQuizError, validateQuiz } from "../src/features/instructor/quizzes/quizValidation.js";
+import { createQuestion, translateQuizError, validateQuiz, validateQuizTemplate } from "../src/features/instructor/quizzes/quizValidation.js";
 import { english } from "../src/preferences/english.js";
 import { gradeQuiz } from "../src/features/instructor/quizzes/quizPreviewScoring.js";
 import { canAddQuizRecipients } from "../src/features/instructor/quizzes/quizStatus.js";
@@ -10,6 +10,13 @@ import {
 } from "../src/features/instructor/classrooms/materials.js";
 
 const classroom = { id: "sorting-basic" };
+
+test("a library quiz can be saved incomplete without a classroom and must be complete before delivery", () => {
+  const draft = { title: "Library quiz", description: "", questions: [createQuestion()] };
+  assert.equal(validateQuizTemplate(draft, "Draft"), "");
+  assert.match(validateQuizTemplate(draft, "Published"), /nhập nội dung câu hỏi/);
+  assert.equal(validateQuizTemplate({ ...draft, questions: fixture().questions }, "Published"), "");
+});
 
 test("quiz validation localizes the question number and message", () => {
   const message = validateQuiz({ ...fixture(), questions: [createQuestion()] }, classroom);

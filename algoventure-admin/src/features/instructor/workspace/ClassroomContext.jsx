@@ -8,14 +8,12 @@ import {
   addQuizRecipients,
   closeQuiz,
   deleteAssignmentTemplate,
-  deleteQuiz,
   deliverAssignment,
   duplicateAssignmentTemplate,
   getInstructorState,
   saveAssignment,
   saveAssignmentTemplate,
   saveClassroom,
-  saveQuiz,
 } from "./instructorWorkspaceService";
 
 
@@ -100,11 +98,9 @@ export function ClassroomProvider({ children }) {
         duplicateAssignmentTemplate: (id) => save("assignmentTemplates", duplicateAssignmentTemplate, id),
         removeAssignmentTemplate: (id) => remove("assignmentTemplates", deleteAssignmentTemplate, id),
         deliverAssignment: deliver,
-        saveQuiz: (v, id) => save("quizzes", saveQuiz, v, id),
         addQuizRecipients: (classId, quizId, recipients) =>
           save("quizzes", (body) => addQuizRecipients(classId, quizId, body), recipients, quizId),
         markQuizClosed,
-        removeQuiz: (id) => remove("quizzes", deleteQuiz, id),
       }}
     >
       {children}

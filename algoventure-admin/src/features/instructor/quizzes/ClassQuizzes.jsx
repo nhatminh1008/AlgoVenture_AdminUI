@@ -1,39 +1,21 @@
 import { dueLabel } from "../workspace/classroomWorkPolicy";
-import { useActionToast } from "../../../shared/components/useActionToast";
 import Pagination from "../../../shared/components/Pagination";
 import RecordTable from "../../../shared/components/RecordTable";
 import { usePagination } from "../../../shared/hooks/usePagination";
 import { useText } from "../../../preferences/preferencesContext";
-import { useRef } from "react";
 import InstructorLink from "../workspace/InstructorLink";
 import { progressResultsPath } from "../workspace/useInstructorNavigation";
 import { useInstructorParams } from "../workspace/useInstructorParams";
-import { ClipboardList, Eye, FilePenLine, Plus, Trash2 } from "lucide-react";
+import { ClipboardList, Eye, Plus } from "lucide-react";
 import { useClassrooms } from "../workspace/useClassrooms";
-import { canEditQuiz, getQuizStatusLabel } from "./quizStatus";
+import { getQuizStatusLabel } from "./quizStatus";
 
 export default function ClassQuizzes({ classId }) {
   const text = useText();
-  const toast = useActionToast();
-  const { classes, quizzes, removeQuiz } = useClassrooms();
-  const pendingRemovals = useRef(new Set());
-  const rows = classId ? quizzes.filter((quiz) => quiz.classId === classId) : quizzes;
+  const { classes, quizzes } = useClassrooms();
+  const rows = quizzes.filter(quiz => quiz.status !== "Draft" && (!classId || quiz.classId === classId));
   const classroom = classes.find((item) => item.id === classId);
-  const addQuizPath = classroom && !classroom.archivedAt ? `/instructor/classes/${classId}/quizzes/new` : null;
-  const archived = (quiz) => classes.find((item) => item.id === quiz.classId)?.archivedAt;
-  async function remove(quiz) {
-    if (!canEditQuiz(quiz, archived(quiz)) || pendingRemovals.current.has(quiz.id)) return;
-    if (!window.confirm(text(`Xóa bản nháp “${quiz.title}”?`, `Delete draft “${quiz.title}”?`))) return;
-    pendingRemovals.current.add(quiz.id);
-    try {
-      await removeQuiz(quiz.id);
-      toast(text("Đã xóa bản nháp bộ câu hỏi.", "Quiz draft deleted."));
-    } catch (failure) {
-      toast(failure.message, true);
-    } finally {
-      pendingRemovals.current.delete(quiz.id);
-    }
-  }
+  const addQuizPath = classroom && !classroom.archivedAt ? `/instructor/quizzes?${new URLSearchParams({ classId })}` : null;
   const pagination = usePagination(rows, classId, useInstructorParams("quizPage"));
   const columns = [
     {
@@ -51,8 +33,7 @@ export default function ClassQuizzes({ classId }) {
       key: "status", title: text("Trạng thái"),
       render: (quiz) => {
         const badgeClass = quiz.archivedAt || quiz.status === "Closed"
-          ? "instructor-badge-closed"
-          : quiz.status === "Draft" ? "instructor-badge-draft" : "";
+          ? "instructor-badge-closed" : "";
         return <span className={`instructor-badge ${badgeClass}`}>{text(getQuizStatusLabel(quiz))}</span>;
       },
     },
@@ -62,20 +43,11 @@ export default function ClassQuizzes({ classId }) {
         const quizUrl = `/instructor/classes/${quiz.classId}/quizzes/${quiz.id}`;
         return (
           <div className="table-actions">
-            {quiz.status !== "Draft" && <InstructorLink className="btn-row-action" aria-label={`${text("Xem kết quả", "View results")} · ${quiz.title}`}
-              to={progressResultsPath(quiz.classId, "quizzes", quiz.id)}>{text("Xem kết quả", "View results")}</InstructorLink>}
+            <InstructorLink className="btn-row-action" aria-label={`${text("Xem kết quả", "View results")} · ${quiz.title}`}
+              to={progressResultsPath(quiz.classId, "quizzes", quiz.id)}>{text("Xem kết quả", "View results")}</InstructorLink>
             <InstructorLink className="btn-row-action" aria-label={`${text("Xem và làm thử")}: ${quiz.title}`} to={`${quizUrl}?tab=preview`}>
               <Eye aria-hidden="true" />{text("Xem và làm thử")}
             </InstructorLink>
-            {canEditQuiz(quiz, archived(quiz)) && <>
-              <InstructorLink className="btn-row-action" aria-label={`${text("Chỉnh sửa")}: ${quiz.title}`} to={`${quizUrl}/edit`}>
-                <FilePenLine aria-hidden="true" />{text("Chỉnh sửa")}
-              </InstructorLink>
-              <button type="button" className="btn-row-action btn-row-action-icon btn-row-action-danger"
-                aria-label={`${text("Xóa bộ câu hỏi", "Delete quiz")}: ${quiz.title}`} onClick={() => remove(quiz)}>
-                <Trash2 aria-hidden="true" />
-              </button>
-            </>}
           </div>
         );
       },
@@ -87,10 +59,10 @@ export default function ClassQuizzes({ classId }) {
         <div>
           <h2 className="font-bold text-slate-900">{text("Bộ câu hỏi trắc nghiệm")}</h2>
         </div>
-        {addQuizPath && (
+        {rows.length > 0 && addQuizPath && (
           <InstructorLink className="btn-primary" to={addQuizPath}>
             <Plus size={17} />
-            {text("Tạo bộ câu hỏi")}
+            {text("Giao quiz", "Assign quiz")}
           </InstructorLink>
         )}
       </div>
@@ -108,7 +80,7 @@ export default function ClassQuizzes({ classId }) {
           {addQuizPath && (
             <InstructorLink className="btn-primary mt-5" to={addQuizPath}>
               <Plus size={17} />
-              {text("Tạo bộ câu hỏi")}
+              {text("Giao quiz", "Assign quiz")}
             </InstructorLink>
           )}
         </div>

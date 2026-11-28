@@ -42,6 +42,7 @@ test("detail links preserve the section in the URL and derive it without browser
   assert.equal(instructorDestination(assignment, classes), assignment);
   assert.equal(instructorActivePath(assignment, "?from=progress"), progress);
   assert.equal(instructorActivePath(assignment, "?from=invalid"), classes);
+  assert.equal(instructorActivePath(assignment, "?from=analytics"), classes);
   assert.equal(instructorActivePath("/instructor/missing"), null);
 });
 
@@ -54,6 +55,7 @@ test("direct links use route parents, including the student's quiz tab", () => {
   assert.equal(instructorParent(student), `${classroom}?tab=students`);
   assert.equal(instructorParent(progress, "?classId=class-1"), null);
   assert.equal(instructorParent(progress, "?classId=class-1&from=classes"), `${classroom}?tab=students`);
+  assert.equal(instructorParent(`${assignment}/lessons/insertion/attempts`), assignment);
 });
 
 test("a direct supplemental assignment link returns to the same quiz", () => {

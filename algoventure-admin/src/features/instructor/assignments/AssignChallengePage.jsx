@@ -20,6 +20,7 @@ import ClassroomWorkSettings from "../workspace/ClassroomWorkSettings";
 import { workSettings } from "../workspace/classroomWorkPolicy";
 import StudentRecipientPicker from "../workspace/StudentRecipientPicker";
 import { eligibleStudentIds, selectedStudentIds } from "../workspace/studentRecipients";
+import { startingOrderFieldErrors } from "../../../shared/curriculum/sortOrder";
 
 export default function AssignChallengePage() {
   const { classId } = useParams();
@@ -43,6 +44,7 @@ function ChallengeDelivery({ classroomId }) {
   const due = settings.due;
   const query = controls.params.get("q") ?? "";
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [orderErrors, setOrderErrors] = useState({});
   const submitting = useRef(false);
   const stepStart = useRef(null);
   const selected = assignmentTemplates.find((item) => item.id === assignmentTemplateId);
@@ -85,6 +87,7 @@ function ChallengeDelivery({ classroomId }) {
   }
 
   function next() {
+    setOrderErrors({});
     setRecipientUserIds(null);
     const params = new URLSearchParams(controls.params);
     params.set("template", assignmentTemplateId);
@@ -99,6 +102,7 @@ function ChallengeDelivery({ classroomId }) {
     submitting.current = true;
     setIsSubmitting(true);
     try {
+      setOrderErrors({});
       const intent = pendingDelivery(window.sessionStorage, user.id, classroomId, values);
       const assignment = await deliverAssignment(classroomId, { ...values, deliveryRequestId: intent.id });
       intent.acknowledge();
@@ -106,6 +110,7 @@ function ChallengeDelivery({ classroomId }) {
         + assignment.recipientCount + " " + text("sinh viên", assignment.recipientCount === 1 ? "student" : "students") + ".";
       finish({ message, levels: 2 });
     } catch (failure) {
+      setOrderErrors(startingOrderFieldErrors(failure.fields));
       toast(failure.message, true);
       if (failure.status === 400 || failure.status === 409)
         await Promise.all([recipients.refresh(), refresh()]);
@@ -134,6 +139,15 @@ function ChallengeDelivery({ classroomId }) {
         <form onSubmit={deliver}>
           <fieldset className="instructor-compact-panel panel space-y-5 p-5" disabled={isSubmitting}>
             <p className="font-semibold">{selected.title} · {classroom.name}</p>
+            {Object.keys(orderErrors).length > 0 && (
+              <div role="alert" className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+                {Object.entries(orderErrors).map(([id, message]) => (
+                  <p key={id}><strong>{lessonName(id)}</strong> · {text(message)}</p>
+                ))}
+                <InstructorLink to={`/instructor/challenges?assignmentTemplateId=${encodeURIComponent(assignmentTemplateId)}`}
+                  className="btn-secondary">{text("Mở bộ thử thách", "Open challenge set")}</InstructorLink>
+              </div>
+            )}
             {recipients.loading && <p role="status">{text("Đang tải danh sách người đã nhận…", "Loading delivery recipients…")}</p>}
             {recipients.error && !recipients.loading && (
               <div role="alert" className="space-y-2">

@@ -5,6 +5,23 @@ import { PageHeader } from "../workspace/PageHeader";
 import { StudentIdentity } from "../classrooms/StudentIdentity";
 import { useReportDate, useReportTime } from "./reportTime";
 
+const practiceLabels = {
+  NOT_STARTED: ["Chưa làm", "Not started"],
+  STARTED: ["Đã bắt đầu", "Started"],
+  ATTEMPTED: ["Đã thử – chưa đạt", "Attempted – incomplete"],
+  TIMED_OUT: ["Hết giờ", "Timed out"],
+  ABANDONED: ["Bỏ dở", "Abandoned"],
+  GRADED: ["Đã chấm", "Graded"],
+  COMPLETED: ["Đã hoàn thành", "Completed"],
+};
+
+export function PracticeOutcome({ item }) {
+  const text = useText();
+  if (!item) return "—";
+  const label = practiceLabels[item.status];
+  return label ? text(...label) : text(item.completedAt ? "Đã hoàn thành" : "Chưa hoàn thành");
+}
+
 export function DueDate({ record }) {
   const reportTime = useReportTime();
   const reportDate = useReportDate();

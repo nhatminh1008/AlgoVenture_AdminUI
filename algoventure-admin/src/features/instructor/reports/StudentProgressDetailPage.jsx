@@ -8,10 +8,10 @@ import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithEr
 import { usePagination } from "../../../shared/hooks/usePagination";
 import { useClassrooms } from "../workspace/useClassrooms";
 import InstructorLink from "../workspace/InstructorLink";
-import { DueDate, RecordStatus, ReportLoad, StudentReportCard, StudentReportHeader } from "./ProgressReporting";
+import { DueDate, PracticeOutcome, RecordStatus, ReportLoad, StudentReportCard, StudentReportHeader } from "./ProgressReporting";
 import { useReportTime } from "./reportTime";
 import {
-  getStudentAssignment, getStudentProgress, studentAssignmentPath, studentProgressPath,
+  getStudentAssignment, getStudentProgress, practiceHistoryPath, studentAssignmentPath, studentProgressPath,
 } from "./progressService";
 import { useInstructorParams } from "../workspace/useInstructorParams";
 
@@ -155,10 +155,13 @@ function AssignmentPracticeTable({ assignments, assignmentItems, path, filter, a
   const columns = [
     { key: "assignment", title: text("Bộ thử thách"), layout: "primary", render: ({ assignment }) => <strong>{assignment.title}</strong> },
     { key: "item", title: text("Mục thực hành"), layout: "wide",
-      render: ({ item }) => item ? lessonName(item.lessonId) : text("Bộ thử thách chưa có mục thực hành.") },
-    { key: "status", title: text("Trạng thái"), render: ({ item }) => item ? text(item.completedAt ? "Đã hoàn thành" : "Chưa hoàn thành") : "—" },
+      render: ({ assignment, item }) => item ? <PracticeItemLink item={item}
+        name={lessonName(item.lessonId)} path={`${path}/assignments/${encodeURIComponent(assignment.id)}`} />
+        : text("Bộ thử thách chưa có mục thực hành.") },
+    { key: "status", title: text("Trạng thái"), render: ({ item }) => <PracticeOutcome item={item} /> },
     { key: "score", title: text("Điểm", "Score"), render: ({ item }) => <span className="tabular-nums">{item?.score ?? "—"}</span> },
-    { key: "completedAt", title: text("Hoàn thành (UTC+7)"), render: ({ item }) => reportTime(item?.completedAt) },
+    { key: "latestAttemptAt", title: text("Lần làm gần nhất (UTC+7)", "Latest attempt (UTC+7)"),
+      render: ({ item }) => reportTime(item?.latestAttemptAt ?? item?.completedAt) },
     { key: "due", title: text("Hạn (UTC+7)"), render: ({ assignment }) => <DueDate record={assignment} /> },
   ];
 
@@ -186,6 +189,11 @@ export function StudentAssignmentPage() {
     classId={classId} enrollmentId={enrollmentId} assignmentId={assignmentId} />;
 }
 
+function PracticeItemLink({ item, name, path }) {
+  return item.hasAttemptHistory ? <InstructorLink to={practiceHistoryPath(path, item.lessonId)}
+    className="instructor-touch-link font-semibold underline underline-offset-2">{name}</InstructorLink> : name;
+}
+
 function StudentAssignment({ classId, enrollmentId, assignmentId }) {
   const reportTime = useReportTime();
   const text = useText();
@@ -194,9 +202,13 @@ function StudentAssignment({ classId, enrollmentId, assignmentId }) {
   const request = useApiDataWithErrorToast(useCallback(() => getStudentAssignment(assignmentPath), [assignmentPath]), null);
   const data = request.data;
   const columns = [
-    { key: "item", title: text("Mục thực hành"), layout: "primary", render: (item) => <strong>{lessonName(item.lessonId)}</strong> },
-    { key: "status", title: text("Trạng thái"), render: (item) => text(item.completedAt ? "Đã hoàn thành" : "Chưa hoàn thành") },
-    { key: "time", title: text("Hoàn thành (UTC+7)"), render: (item) => reportTime(item.completedAt) },
+    { key: "item", title: text("Mục thực hành"), layout: "primary", render: item => <strong>
+      <PracticeItemLink item={item} name={lessonName(item.lessonId)} path={assignmentPath} />
+    </strong> },
+    { key: "status", title: text("Trạng thái"), render: item => <PracticeOutcome item={item} /> },
+    { key: "score", title: text("Điểm", "Score"), render: item => <span className="tabular-nums">{item.score ?? "—"}</span> },
+    { key: "time", title: text("Lần làm gần nhất (UTC+7)", "Latest attempt (UTC+7)"),
+      render: item => reportTime(item.latestAttemptAt ?? item.completedAt) },
   ];
   return <div className="mx-auto max-w-5xl">
     <StudentReportHeader classId={classId}
