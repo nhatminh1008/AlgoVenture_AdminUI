@@ -578,7 +578,6 @@ export const english = {
   "Lưu bài trắc nghiệm": "Save quiz",
   "Xóa bài trắc nghiệm": "Delete quiz",
   "Cập nhật tài khoản": "Update account",
-  "Vô hiệu hóa tài khoản": "Deactivate account",
   "Cập nhật hồ sơ quản trị viên": "Update administrator profile",
   "Cập nhật hồ sơ học viên": "Update learner profile",
   "Cập nhật hồ sơ giảng viên": "Update instructor profile",

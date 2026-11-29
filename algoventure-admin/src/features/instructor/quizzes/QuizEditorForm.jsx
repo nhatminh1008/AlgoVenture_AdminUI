@@ -31,15 +31,16 @@ export default function QuizEditorForm({ existing, preferredClassId }) {
   const [isSaving, setIsSaving] = useState(false);
   const [showChoiceErrors, setShowChoiceErrors] = useState(false);
   const [choiceFocus, setChoiceFocus] = useState(null);
+  const handledChoiceFocus = useRef(null);
   const submitting = useRef(false);
   const preview = controls.params.get("preview") === "1" && !validateQuizTemplate(form, "Published");
 
   useEffect(() => {
-    if (!choiceFocus) return;
+    if (!choiceFocus || handledChoiceFocus.current === choiceFocus) return;
     const input = document.getElementById(`question-${choiceFocus.id}`)?.querySelector('input[aria-invalid="true"]');
     if (input) {
       input.focus();
-      setChoiceFocus(null);
+      handledChoiceFocus.current = choiceFocus;
     }
   }, [choiceFocus, pagination.page]);
 
