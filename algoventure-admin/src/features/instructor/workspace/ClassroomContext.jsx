@@ -11,7 +11,6 @@ import {
   deliverAssignment,
   duplicateAssignmentTemplate,
   getInstructorState,
-  saveAssignment,
   saveAssignmentTemplate,
   saveClassroom,
 } from "./instructorWorkspaceService";
@@ -93,7 +92,6 @@ export function ClassroomProvider({ children }) {
         stateLoadError,
         refresh,
         saveClass: (v, id) => save("classes", saveClassroom, v, id),
-        saveAssignment: (v, id) => save("assignments", saveAssignment, v, id),
         saveAssignmentTemplate: (v, id) => save("assignmentTemplates", saveAssignmentTemplate, v, id),
         duplicateAssignmentTemplate: (id) => save("assignmentTemplates", duplicateAssignmentTemplate, id),
         removeAssignmentTemplate: (id) => remove("assignmentTemplates", deleteAssignmentTemplate, id),

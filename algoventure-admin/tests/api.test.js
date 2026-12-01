@@ -27,7 +27,7 @@ test("API writes use server CSRF tokens and cookies; logout rotates the client t
     await api("/auth/logout", { method: "POST" });
     const form = new FormData();
     form.append("title", "Notes");
-    await api("/instructor/classes/c/materials", {
+    await api("/multipart", {
       method: "POST",
       body: form,
     });
@@ -59,6 +59,44 @@ test("API unauthorized responses revoke UI access and surface server validation 
     globalThis.fetch = originalFetch;
     globalThis.window = originalWindow;
   }
+});
+
+test("an unauthorized JSON null response still expires the session", async (t) => {
+  const { api: request } = await import("../src/api/apiClient.js?test=empty-unauthorized");
+  const previousWindow = globalThis.window;
+  const events = new EventTarget();
+  globalThis.window = events;
+  t.after(() => { globalThis.window = previousWindow; });
+  const dispatch = t.mock.method(events, "dispatchEvent");
+  t.mock.method(globalThis, "fetch", async () => Response.json(null, { status: 401 }));
+
+  await assert.rejects(request("/auth/me"), {
+    status: 401,
+    message: "Yêu cầu thất bại (401).",
+  });
+  assert.equal(dispatch.mock.callCount(), 1);
+  assert.equal(dispatch.mock.calls[0].arguments[0].type, "auth-expired");
+});
+
+test("a write retries CSRF after incomplete token responses", async (t) => {
+  const { api: request } = await import("../src/api/apiClient.js?test=incomplete-csrf");
+  const responses = [null, { token: "   ", headerName: "X-CSRF" }, { token: "fresh" }, {
+    token: "fresh", headerName: "X-CSRF",
+  }];
+  const sent = [];
+  t.mock.method(globalThis, "fetch", async (path, options) => {
+    if (path === "/api/auth/csrf") return Response.json(responses.shift());
+    sent.push(options.headers["X-CSRF"]);
+    return new Response(null, { status: 204 });
+  });
+
+  const write = () => request("/write", { method: "POST" });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await assert.rejects(write(), { message: "Không kết nối được dịch vụ xác thực." });
+  }
+  assert.deepEqual(sent, []);
+  await write();
+  assert.deepEqual(sent, ["fresh"]);
 });
 
 test("changing a password preserves the session on validation errors and refreshes CSRF after success", async () => {

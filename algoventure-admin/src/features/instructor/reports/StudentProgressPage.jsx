@@ -81,7 +81,7 @@ export default function StudentProgressPage() {
         </label>}
       </div>
       {scope.invalid ? <p role="alert" className="p-5">{text("Không tìm thấy lớp bạn phụ trách.")}</p>
-        : selected ? <WorkRows key={`${kind}/${selected.id}/${page}/${query.trim()}`}
+        : selected ? <WorkRows key={`${kind}/${selected.id}`}
           work={selected} kind={kind} page={page} setPage={setPage} query={query.trim()} tableSearch={tableSearch} />
           : <ProgressTable rows={pagination.items} kind={kind} pagination={pagination} tableSearch={tableSearch} />}
     </section>

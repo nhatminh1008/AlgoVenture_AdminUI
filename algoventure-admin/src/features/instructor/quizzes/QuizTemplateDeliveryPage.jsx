@@ -7,6 +7,7 @@ import { useActionToast } from "../../../shared/components/useActionToast";
 import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithErrorToast";
 import { pendingDelivery } from "../assignments/deliveryIntent";
 import ClassroomWorkSettings from "../workspace/ClassroomWorkSettings";
+import { workSettings } from "../workspace/classroomWorkPolicy";
 import InstructorBackLink from "../workspace/InstructorBackLink";
 import InstructorLink from "../workspace/InstructorLink";
 import { PageHeader } from "../workspace/PageHeader";
@@ -51,7 +52,7 @@ function QuizDelivery({ templateId, preferredClassId }) {
     setBusy(true);
     setSelection(recipients);
     try {
-      const values = { quizTemplateId: template.id, due: settings.due || null, dueTime: settings.dueTime || null,
+      const values = { quizTemplateId: template.id, due: settings.due || null, ...workSettings(settings),
         recipientUserIds: [...recipients].sort() };
       const intent = pendingDelivery(window.sessionStorage, user.id, classId, values);
       const quiz = await deliverQuizTemplate(classId, { ...values, deliveryRequestId: intent.id });
@@ -99,9 +100,7 @@ function QuizDelivery({ templateId, preferredClassId }) {
             {text("Hãy tạo lớp học trước khi giao quiz.", "Create a classroom before assigning this quiz.")}
           </p>}
           {classroom && <StudentRecipientPicker students={roster} eligible={eligible} selected={recipients} onChange={setSelection} quiz />}
-          <ClassroomWorkSettings values={settings} onChange={(field, value) => setSettings(previous => ({
-            ...previous, [field]: value, ...(field === "due" && !value ? { dueTime: "" } : {}),
-          }))} quiz />
+          <ClassroomWorkSettings values={settings} setValues={setSettings} quiz />
           <div className="instructor-action-bar">
             <InstructorLink className="btn-secondary" to={quizTemplatePath(template.id, "edit", preferredClassId)}>
               {text("Quay lại đề quiz", "Back to quiz template")}

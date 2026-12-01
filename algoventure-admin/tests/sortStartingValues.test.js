@@ -1,3 +1,4 @@
+import { buildChallengeTemplate } from "../src/features/instructor/assignments/challengeTemplate.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startingOrderError, startingOrderFieldErrors } from "../src/shared/curriculum/sortOrder.js";
@@ -19,4 +20,33 @@ test("sorting challenge starting values require an inversion in the selected dir
 test("delivery errors identify only the relevant sorting fields", () => {
   const fields = { "algorithmConfigs.bubble.input": "error", "algorithmConfigs.stack-push.input": "other", title: "other" };
   assert.deepEqual(startingOrderFieldErrors(fields), { bubble: "error" });
+});
+
+test("challenge template normalizes selected configs without mutating the draft", () => {
+  const form = {
+    title: "  Practice  ", description: "Examples", lessonIds: ["selection", "stack-pop"],
+    lessonConfigs: {
+      selection: { timeLimitSeconds: 60, difficulty: "medium", input: "3, 1, 2" },
+      "stack-pop": { timeLimitSeconds: 45, difficulty: "hard", input: [-1, 3] },
+      bubble: { timeLimitSeconds: 0, input: "invalid" },
+    },
+  };
+  const original = structuredClone(form);
+  assert.deepEqual(buildChallengeTemplate(form, { selection: "ascending" }), {
+    title: "Practice", description: "Examples", algorithmIds: ["selection", "stack-pop"],
+    algorithmConfigs: {
+      selection: { timeLimitSeconds: 60, difficulty: "medium", input: [3, 1, 2] },
+      "stack-pop": { timeLimitSeconds: 45, difficulty: "easy", input: [-1, 3] },
+    },
+  });
+  assert.deepEqual(form, original);
+});
+
+test("challenge template validates the starting order and duration before a write", () => {
+  const form = { title: "Practice", lessonIds: ["selection"], lessonConfigs: {
+    selection: { timeLimitSeconds: 60, input: "1, 2, 3" },
+  } };
+  assert.throws(() => buildChallengeTemplate(form, { selection: "ascending" }), /tăng dần/);
+  form.lessonConfigs.selection.timeLimitSeconds = 29;
+  assert.throws(() => buildChallengeTemplate(form), /30 giây/);
 });

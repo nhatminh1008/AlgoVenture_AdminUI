@@ -1,15 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createQuestion, translateQuizError, validateQuiz, validateQuizTemplate } from "../src/features/instructor/quizzes/quizValidation.js";
+import { createQuestion, translateQuizError, validateQuizTemplate } from "../src/features/instructor/quizzes/quizValidation.js";
 import { english } from "../src/preferences/english.js";
 import { gradeQuiz } from "../src/features/instructor/quizzes/quizPreviewScoring.js";
 import { canAddQuizRecipients } from "../src/features/instructor/quizzes/quizStatus.js";
-import {
-  validateMaterialFile,
-  MAX_FILE_SIZE,
-} from "../src/features/instructor/classrooms/materials.js";
-
-const classroom = { id: "sorting-basic" };
 
 test("a library quiz can be saved incomplete without a classroom and must be complete before delivery", () => {
   const draft = { title: "Library quiz", description: "", questions: [createQuestion()] };
@@ -19,7 +13,7 @@ test("a library quiz can be saved incomplete without a classroom and must be com
 });
 
 test("quiz validation localizes the question number and message", () => {
-  const message = validateQuiz({ ...fixture(), questions: [createQuestion()] }, classroom);
+  const message = validateQuizTemplate({ ...fixture(), questions: [createQuestion()] }, "Published");
   assert.equal(message, "Câu 1: nhập nội dung câu hỏi.");
   assert.equal(
     translateQuizError(message, (vi, en = english[vi]) => en ?? vi),
@@ -46,7 +40,7 @@ test("recipient supplementation is limited to open, scoped quizzes and their ori
 function fixture() {
   return {
     id: "quiz-1",
-    classId: classroom.id,
+    classId: "sorting-basic",
     title: "Sorting quiz",
     description: "",
     due: "",
@@ -73,15 +67,15 @@ test("drafts can be incomplete while publishing requires complete questions and 
     status: "Draft",
     questions: [createQuestion()],
   };
-  assert.equal(validateQuiz(draft, classroom), "");
+  assert.equal(validateQuizTemplate(draft, "Draft"), "");
   assert.notEqual(
-    validateQuiz({ ...draft, status: "Published" }, classroom),
+    validateQuizTemplate(draft, "Published"),
     "",
   );
-  assert.notEqual(validateQuiz({ ...fixture(), questions: [] }, classroom), "");
+  assert.notEqual(validateQuizTemplate({ ...fixture(), questions: [] }, "Published"), "");
   const quiz = fixture();
   quiz.questions[0].correctOptionId = "";
-  assert.notEqual(validateQuiz(quiz, classroom), "");
+  assert.notEqual(validateQuizTemplate(quiz, "Published"), "");
 });
 test("publishing rejects duplicate choices, invalid points and removed correct answers", () => {
   for (const mutate of [
@@ -103,23 +97,22 @@ test("publishing rejects duplicate choices, invalid points and removed correct a
   ]) {
     const quiz = fixture();
     mutate(quiz.questions[0]);
-    assert.notEqual(validateQuiz(quiz, classroom), "");
+    assert.notEqual(validateQuizTemplate(quiz, "Published"), "");
   }
 });
-test("quiz is bound to its class and validates material references and limits", () => {
-  assert.notEqual(validateQuiz(fixture(), { id: "another-class" }), "");
+test("quiz validates material references, dates and question limits", () => {
   assert.notEqual(
-    validateQuiz({ ...fixture(), materialIds: ["same", "same"] }, classroom),
+    validateQuizTemplate({ ...fixture(), materialIds: ["same", "same"] }, "Published"),
     "",
   );
   assert.notEqual(
-    validateQuiz({ ...fixture(), due: "2026-02-31" }, classroom),
+    validateQuizTemplate({ ...fixture(), due: "2026-02-31" }, "Published"),
     "",
   );
   assert.notEqual(
-    validateQuiz(
+    validateQuizTemplate(
       { ...fixture(), questions: Array.from({ length: 51 }, createQuestion) },
-      classroom,
+      "Published",
     ),
     "",
   );
@@ -138,16 +131,4 @@ test("weighted grading uses stable IDs even after reordering options", () => {
   assert.equal(result.correctCount, 1);
   assert.equal(gradeQuiz(quiz, {}).score, 0);
   assert.equal(gradeQuiz(quiz, { q1: "injected", q2: "injected" }).score, 0);
-});
-test("materials accept supported nonempty files up to 10 MB and reject unsafe types", () => {
-  for (const name of ["slides.PDF", "lecture.docx", "slides.pptx", "notes.txt"])
-    assert.equal(validateMaterialFile({ name, size: MAX_FILE_SIZE }), "");
-  for (const file of [
-    null,
-    { name: "notes.txt", size: 0 },
-    { name: "file.pdf.exe", size: 10 },
-    { name: "page.html", size: 10 },
-    { name: "big.pdf", size: MAX_FILE_SIZE + 1 },
-  ])
-    assert.notEqual(validateMaterialFile(file), "");
 });

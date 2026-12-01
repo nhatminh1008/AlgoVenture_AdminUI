@@ -33,12 +33,6 @@ export function createQuestion() {
   };
 }
 
-export function validateQuiz(quiz, classroom) {
-  if (!classroom || quiz.classId !== classroom.id)
-    return "Không tìm thấy lớp bạn phụ trách.";
-  return validateQuizTemplate(quiz, quiz.status);
-}
-
 export function validateQuizTemplate(quiz, status) {
   if (
     typeof quiz.title !== "string" ||

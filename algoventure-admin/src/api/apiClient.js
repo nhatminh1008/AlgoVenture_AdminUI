@@ -21,9 +21,12 @@ export function invalidatePortalSession() {
 function getCsrfToken() {
   if (!csrfRequest) {
     const request = fetch("/api/auth/csrf", { credentials: "include" })
-      .then((response) => {
+      .then(async (response) => {
         if (!response.ok) throw new Error();
-        return response.json();
+        const { token, headerName } = (await response.json()) ?? {};
+        if (typeof token !== "string" || !token.trim() ||
+            typeof headerName !== "string" || !headerName.trim()) throw new Error();
+        return { token, headerName };
       })
       .catch(() => {
         if (csrfRequest === request) csrfRequest = undefined;
@@ -63,7 +66,7 @@ export async function api(path, options = {}) {
     );
   }
   if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
+    const error = (await response.json().catch(() => null)) ?? {};
     if (response.status === 401 && path !== "/auth/login") {
       const notice = ["ACCOUNT_DEACTIVATED", "ACCOUNT_SUSPENDED"].includes(error.code) ? error.message : "";
       if (version === sessionVersion) {

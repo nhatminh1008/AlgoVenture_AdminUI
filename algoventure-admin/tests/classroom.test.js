@@ -28,7 +28,7 @@ test("instructor resolves lessons from the backend curriculum, including Matrix"
   assert.deepEqual(ids.filter((id) => legacyIds.includes(id)), []);
   assert.deepEqual(topics.map(({ label }) => label), ["Array", "Linked List", "Stack", "Queue", "Tree", "Graph"]);
   assert.deepEqual(topics.find(({ id }) => id === "array").lessons.map(([id]) => id), [
-    "linear", "binary", "bubble", "selection", "insertion", "merge", "quick",
+    "bubble", "selection", "insertion", "merge", "quick", "linear", "binary",
     "matrix", "matrix-transpose", "matrix-spiral", "matrix-bfs", "matrix-dfs",
   ]);
   assert.equal(lessonName("matrix-bfs"), "BFS trên lưới");
@@ -38,6 +38,8 @@ test("instructor resolves lessons from the backend curriculum, including Matrix"
 });
 test("CSV escapes Unicode and quotes, neutralizes formulas and keeps missing scores empty", () => {
   assert.equal(csvCell("=1+1"), '"\'=1+1"');
+  for (const value of ["  =1+1", "\n@SUM(1)", "＋1+1"])
+    assert.equal(csvCell(value), '"\'' + value + '"');
   const csv = exportStudentRows(
     [
       {

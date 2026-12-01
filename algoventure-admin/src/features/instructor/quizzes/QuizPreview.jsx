@@ -5,7 +5,7 @@ import { useText } from "../../../preferences/preferencesContext";
 import { useState } from "react";
 import { CheckCircle2, RotateCcw, Eye } from "lucide-react";
 import { gradeQuiz } from "./quizPreviewScoring";
-import { translateQuizError, validateQuiz } from "./quizValidation";
+import { translateQuizError, validateQuizTemplate } from "./quizValidation";
 
 export default function QuizPreview({ quiz: savedQuiz }) {
   const text = useText();
@@ -14,11 +14,12 @@ export default function QuizPreview({ quiz: savedQuiz }) {
   const [answerNotice, setAnswerNotice] = useState(false);
   const quiz = {
     ...savedQuiz,
-    status: "Published",
-    questions: savedQuiz.questions.map((question) => ({ ...question, explanation: question.explanation ?? "" })),
+    questions: Array.isArray(savedQuiz.questions)
+      ? savedQuiz.questions.map((question) => question && ({ ...question, explanation: question.explanation ?? "" }))
+      : [],
   };
   const pagination = usePagination(quiz.questions, quiz.id, useInstructorParams("previewPage"));
-  const error = validateQuiz(quiz, { id: quiz.classId });
+  const error = validateQuizTemplate(quiz, "Published");
   if (error)
     return (
       <p className="panel p-6 text-sm text-amber-800">

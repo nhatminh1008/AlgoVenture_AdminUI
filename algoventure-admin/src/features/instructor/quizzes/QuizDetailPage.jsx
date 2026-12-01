@@ -54,6 +54,7 @@ function QuizDetailContent({ classroom, quiz, showQuestions }) {
   const { finish } = useInstructorNavigation();
   const [closing, setClosing] = useState(false);
   const [copying, setCopying] = useState(false);
+  const questions = Array.isArray(quiz.questions) ? quiz.questions : [];
 
   async function copyToLibrary() {
     setCopying(true);
@@ -128,9 +129,9 @@ function QuizDetailContent({ classroom, quiz, showQuestions }) {
             {text(getQuizStatusLabel(quiz))}
           </span>
           {classroom.archivedAt && <span>{text("Lớp đã lưu trữ")}</span>}
-          <span>{quiz.questions.length} {text(" câu hỏi")}</span>
+          <span>{questions.length} {text(" câu hỏi")}</span>
           <span>
-            {quiz.questions.reduce((sum, question) => sum + question.points, 0)}{" "}
+            {questions.reduce((sum, question) => sum + (question?.points ?? 0), 0)}{" "}
             {text("điểm")}
           </span>
           <span>{quiz.due ? `${text("Hạn (UTC+7)")} · ${quiz.due.split("-").reverse().join("/") + (quiz.dueTime ? " " + quiz.dueTime.slice(0, 5) : "")}` : text("Chưa đặt hạn")}</span>

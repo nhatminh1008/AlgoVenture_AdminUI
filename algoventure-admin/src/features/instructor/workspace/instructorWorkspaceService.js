@@ -32,19 +32,11 @@ export function getDeliveredRecipientIds(classroomId, templateId) {
   return api(`/instructor/classes/${encodeURIComponent(classroomId)}/assignment-deliveries/${encodeURIComponent(templateId)}/recipients`);
 }
 
-function saveInstructorRecord(resource, values, id) {
-  return api(`/instructor/${resource}${id ? `/${id}` : ""}`, {
-    method: id ? "PUT" : "POST",
-    body: { ...values, due: values.due || null },
-  });
-}
-
 export function saveClassroom(values, id) {
-  return saveInstructorRecord("classes", values, id);
-}
-
-export function saveAssignment(values, id) {
-  return saveInstructorRecord("assignments", values, id);
+  return api(id ? "/instructor/classes/" + encodeURIComponent(id) : "/instructor/classes", {
+    method: id ? "PUT" : "POST",
+    body: values,
+  });
 }
 
 export function fetchQuizRecipientOptions(classId, quizId) {

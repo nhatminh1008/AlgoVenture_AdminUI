@@ -1,18 +1,17 @@
-import { validateQuiz } from "./quizValidation.js";
+import { validateQuizTemplate } from "./quizValidation.js";
 
 export function gradeQuiz(quiz, answers) {
-  const error = validateQuiz(
-    { ...quiz, status: "Published" },
-    { id: quiz.classId },
-  );
+  const error = validateQuizTemplate(quiz, "Published");
   if (error) throw new Error(error);
-  const results = quiz.questions.map((question) => ({
-    questionId: question.id,
-    correct: answers[question.id] === question.correctOptionId,
-    points:
-      answers[question.id] === question.correctOptionId ? question.points : 0,
-    maxPoints: question.points,
-  }));
+  const results = quiz.questions.map((question) => {
+    const correct = answers[question.id] === question.correctOptionId;
+    return {
+      questionId: question.id,
+      correct,
+      points: correct ? question.points : 0,
+      maxPoints: question.points,
+    };
+  });
   return {
     results,
     score: results.reduce((sum, result) => sum + result.points, 0),

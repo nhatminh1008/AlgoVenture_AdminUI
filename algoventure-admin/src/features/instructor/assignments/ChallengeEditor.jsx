@@ -15,34 +15,11 @@ import { eligibleStudentIds, selectedStudentIds } from "../workspace/studentReci
 import { workSettings } from "../workspace/classroomWorkPolicy";
 import { pendingDelivery } from "./deliveryIntent";
 
-import { sortingLessons, startingOrderError, startingOrderFieldErrors } from "../../../shared/curriculum/sortOrder.js";
-import { collectionOperations, collectionChallenges } from "../../../shared/curriculum/collectionLessons.js";
+import { startingOrderFieldErrors } from "../../../shared/curriculum/sortOrder.js";
+import ChallengeLessonConfig from "./ChallengeLessonConfig";
+import { buildChallengeTemplate } from "./challengeTemplate";
 
 const MAX_LESSONS = 25;
-const MIN_TIME_LIMIT_SECONDS = 30;
-const MAX_TIME_LIMIT_SECONDS = 3600;
-const lessonsWithStartingValues = new Set([
-  "bubble", "selection", "insertion", "merge", "quick", "stack-push", "stack-pop", "stack-peek",
-]);
-
-function timeLimitError(value) {
-  if (value === "" || value == null) return "Hãy nhập thời gian làm bài.";
-  if (value < MIN_TIME_LIMIT_SECONDS) return "Thời gian làm bài tối thiểu là 30 giây.";
-  if (value > MAX_TIME_LIMIT_SECONDS) return "Thời gian làm bài tối đa là 3.600 giây.";
-  if (!Number.isInteger(value)) return "Thời gian làm bài phải là số nguyên.";
-  return "";
-}
-
-function parseStartingValues(value) {
-  if (typeof value === "string" && !/^\s*-?\d+(?:[\s,]+-?\d+)*\s*$/.test(value)) {
-    return { error: "Nhập chuỗi số nguyên, cách nhau bằng dấu phẩy hoặc khoảng trắng." };
-  }
-  const input = typeof value === "string" ? value.trim().split(/[\s,]+/).map(Number) : value;
-  if (input && (input.length < 2 || input.length > 8 || input.some(n => !Number.isInteger(n) || n < -99 || n > 99))) {
-    return { error: "Chuỗi gồm 2–8 số nguyên từ -99 đến 99." };
-  }
-  return { input };
-}
 
 export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, initialClassId, existing, templateMode = false }) {
   const text = useText();
@@ -62,7 +39,6 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
   );
   const [titleError, setTitleError] = useState("");
   const titleErrorId = useId();
-  const configFieldId = useId();
   const [showConfigErrors, setShowConfigErrors] = useState(false);
   const [startingOrderErrors, setStartingOrderErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -86,18 +62,13 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
   const readOnly = !templateMode || Boolean(existing?.locked);
   const canEnterContent = templateMode || Boolean(classroom);
   function update(field, value) {
-    setForm((previous) => ({ ...previous, [field]: value, ...(field === "due" && !value ? { dueTime: "" } : {}) }));
+    setForm((previous) => ({ ...previous, [field]: value }));
     if (field === "title") setTitleError("");
     if (field === "lessonConfigs" && Object.keys(startingOrderErrors).length) {
       setStartingOrderErrors(previous => Object.fromEntries(Object.entries(previous).filter(([id]) =>
         value[id] && value[id].input === form.lessonConfigs?.[id]?.input &&
         value[id].sortOrder === form.lessonConfigs?.[id]?.sortOrder)));
     }
-  }
-  function startingValues(id, config) {
-    const parsed = parseStartingValues(config?.input);
-    if (parsed.error || !sortingLessons.has(id)) return parsed;
-    return { ...parsed, error: startingOrderError(parsed.input, config?.sortOrder ?? sortPolicies?.[id]) };
   }
   function selectTopics(ids) {
     setTopicIds(ids);
@@ -106,23 +77,9 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
     setForm((previous) => ({ ...previous, lessonIds: previous.lessonIds.filter((id) => allowed.has(id)) }));
   }
   function templateValues() {
-    const title = form.title.trim();
-    setTitleError(title ? "" : "Hãy nhập tên bộ thử thách.");
+    setTitleError(form.title.trim() ? "" : "Hãy nhập tên bộ thử thách.");
     setShowConfigErrors(true);
-    if (!title || !form.lessonIds.length) return null;
-    const lessonConfigs = structuredClone(Object.fromEntries(Object.entries(form.lessonConfigs ?? {})
-      .filter(([id]) => form.lessonIds.includes(id))));
-    for (const [id, config] of Object.entries(lessonConfigs)) {
-      const limitError = timeLimitError(config.timeLimitSeconds);
-      if (limitError) throw new Error(limitError);
-      if (collectionOperations.has(id)) config.difficulty = "easy";
-      if (config.input != null) {
-        const { input, error } = startingValues(id, config);
-        if (error) throw new Error(error);
-        config.input = input;
-      }
-    }
-    return { title, description: form.description, algorithmIds: form.lessonIds, algorithmConfigs: lessonConfigs };
+    return buildChallengeTemplate(form, sortPolicies);
   }
 
   function openAssignment() {
@@ -214,7 +171,7 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
             {classroom && !classroom.archivedAt && (
               <StudentRecipientPicker students={roster} eligible={eligible} selected={selected} onChange={setSelection} />
             )}
-            <ClassroomWorkSettings values={form} onChange={update} required />
+            <ClassroomWorkSettings values={form} setValues={setForm} required />
             <div className="instructor-action-bar">
               <button type="button" className="btn-secondary" onClick={() => setAssigning(false)}>
                 {text("Quay lại nội dung", "Back to challenge editor")}
@@ -325,7 +282,7 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
                 onChange={(e) => update("description", e.target.value)}
               />
             </label>
-            {!templateMode && <ClassroomWorkSettings values={form} onChange={update} disabled={readOnly} required />}
+            {!templateMode && <ClassroomWorkSettings values={form} setValues={setForm} disabled={readOnly} required />}
           </fieldset>
           {readOnly && (
             <p className="text-xs leading-5 text-slate-500">
@@ -391,82 +348,18 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
               </fieldset>
             ))}
           </fieldset>
-          {form.lessonIds.map(id => {
-            const config = form.lessonConfigs?.[id];
-            const stack = id.startsWith("stack-");
-            const hasStartingValues = lessonsWithStartingValues.has(id);
-            const inputError = hasStartingValues && (showConfigErrors || startingOrderErrors[id])
-              ? startingValues(id, config).error || startingOrderErrors[id]
-              : undefined;
-            const inputHintId = `${configFieldId}-${id}-hint`;
-            const inputErrorId = `${configFieldId}-${id}-error`;
-            const limit = config?.timeLimitSeconds;
-            const limitError = showConfigErrors || (typeof limit === "number" && limit < MIN_TIME_LIMIT_SECONDS)
-              ? timeLimitError(limit)
-              : "";
-            const limitErrorId = `${configFieldId}-${id}-time-error`;
-            const configure = (field, value) => update("lessonConfigs", { ...form.lessonConfigs, [id]: { ...config, [field]: value } });
-            return <fieldset key={id} disabled={readOnly || isSubmitting} className="mt-4 space-y-3 rounded-xl border border-slate-200 p-4">
-              <legend className="px-2 text-sm font-bold">{text("Cấu hình ")} {lessonName(id)}</legend>
-              <label className="instructor-pick flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(config)} onChange={event => {
+          {form.lessonIds.map((id) => (
+            <ChallengeLessonConfig key={id} id={id} name={lessonName(id)} config={form.lessonConfigs?.[id]}
+              sortPolicy={sortPolicies?.[id]} startingOrderError={startingOrderErrors[id]}
+              showErrors={showConfigErrors} disabled={readOnly || isSubmitting}
+              onInvalid={() => setShowConfigErrors(true)}
+              onChange={(config) => {
                 const next = { ...form.lessonConfigs };
-                if (event.target.checked) next[id] = { timeLimitSeconds: 300, difficulty: "easy" };
+                if (config) next[id] = config;
                 else delete next[id];
                 update("lessonConfigs", next);
-              }} />{text("Tùy chỉnh cho bài giao này")}</label>
-              {config && <>
-                <label className="block">
-                  <span className="field-label">{text("Thời gian làm bài (giây)")}</span>
-                  <input className="field" type="number" min={MIN_TIME_LIMIT_SECONDS} max={MAX_TIME_LIMIT_SECONDS} required
-                    value={limit ?? ""} aria-invalid={limitError ? true : undefined}
-                    aria-describedby={limitError ? limitErrorId : undefined}
-                    onInvalid={() => setShowConfigErrors(true)}
-                    onChange={e => configure("timeLimitSeconds", e.target.value === "" ? "" : e.target.valueAsNumber)} />
-                  {limitError && <span id={limitErrorId} className="mt-1 block text-sm text-red-700">{text(limitError)}</span>}
-                </label>
-                <label className="block">
-                  <span className="field-label">{text("Độ khó")}</span>
-                  <select className="field" disabled={collectionOperations.has(id)} value={collectionOperations.has(id) ? "easy" : config.difficulty}
-                    onChange={e => configure("difficulty", e.target.value)}>
-                    <option value="easy">{text("Dễ")}</option>
-                    {!collectionOperations.has(id) && <><option value="medium">{text("Vừa")}</option><option value="hard">{text("Khó")}</option></>}
-                  </select>
-                </label>
-                {sortingLessons.has(id) && <label className="block">
-                  <span className="field-label">{text("Chiều sắp xếp", "Sort order")}</span>
-                  <select className="field" value={config.sortOrder ?? ""} onChange={e => {
-                    const next = { ...config };
-                    if (e.target.value) next.sortOrder = e.target.value;
-                    else delete next.sortOrder;
-                    update("lessonConfigs", { ...form.lessonConfigs, [id]: next });
-                  }}>
-                    <option value="">{text("Theo cấu hình bài học", "Use lesson settings")}</option>
-                    <option value="random">{text("Ngẫu nhiên 50/50", "Random 50/50")}</option>
-                    <option value="ascending">{text("Tăng dần (nhỏ đến lớn)", "Ascending (small to large)")}</option>
-                    <option value="descending">{text("Giảm dần (lớn đến nhỏ)", "Descending (large to small)")}</option>
-                  </select>
-                </label>}
-                {hasStartingValues ? <label className="block"><span className="field-label">{text("Chuỗi số ban đầu")}</span><input className="field" value={Array.isArray(config.input) ? config.input.join(", ") : config.input ?? ""} placeholder="VD: 8, 3, 6, 2, 5"
-                  aria-invalid={inputError ? true : undefined}
-                  aria-describedby={inputError ? `${inputErrorId} ${inputHintId}` : inputHintId}
-                  onChange={e => {
-                  const next = { ...config };
-                  if (e.target.value.trim()) next.input = e.target.value;
-                  else delete next.input;
-                  update("lessonConfigs", { ...form.lessonConfigs, [id]: next });
-                }} />
-                  {inputError && <span id={inputErrorId} className="mt-1 block text-sm text-red-700">{text(inputError)}</span>}
-                  <span id={inputHintId} className="mt-1 block text-xs text-slate-500">{text("2–8 số nguyên từ -99 đến 99. Để trống để tạo đề theo độ khó. Cấu hình được giữ cố định sau khi giao.")}</span>
-                  {stack && <span className="mt-1 block text-xs text-slate-500">{id === "stack-push"
-                    ? text("Thẻ được đưa vào ngăn xếp theo thứ tự nhập.", "Cards are pushed in the order entered.")
-                    : text("Nhập từ đáy lên đỉnh. Số cuối cùng là đỉnh ngăn xếp.", "Enter values from bottom to top. The last value starts on top.")}</span>}
-                </label> : (collectionOperations.has(id) || collectionChallenges.has(id)) ? null : <p className="text-xs text-slate-500">{text(
-                  "Cấu hình được lưu cùng bài giao và đang chờ tích hợp vào mục Bài được giao trong Unity.",
-                  "Settings are saved with the assignment. Support in Unity’s assignment area is pending.",
-                )}</p>}
-              </>}
-            </fieldset>;
-          })}
+              }} />
+          ))}
           {!lessonGroups.length && (
             <p className="py-6 text-center text-sm text-slate-400">
               {text("Chọn cấu trúc dữ liệu để xem các thuật toán.", "Select data structures to see their algorithms.")}

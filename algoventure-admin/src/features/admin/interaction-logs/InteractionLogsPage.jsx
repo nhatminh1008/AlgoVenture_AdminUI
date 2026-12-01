@@ -36,7 +36,7 @@ export default function InteractionLogsPage() {
     { key: "day", title: text("Ngày nhận (UTC)", "Received day (UTC)"), layout: "primary", render: (row) => row.eventDay },
     { key: "player", title: codeLabel, render: (row) => <code className="break-all text-xs">{row.playerCode}</code> },
     { key: "lesson", title: text("Bài học", "Lesson"), render: (row) => row.lessonId },
-    { key: "kind", title: text("Sự kiện", "Event"), render: (row) => text(...eventLabels[row.eventKind]) },
+    { key: "kind", title: text("Sự kiện", "Event"), render: (row) => (Object.hasOwn(eventLabels, row.eventKind) ? text(...eventLabels[row.eventKind]) : row.eventKind) },
     { key: "sequence", title: text("Bước", "Step"), render: (row) => row.sequenceNo },
     {
       key: "correct", title: text("Kết quả", "Result"),
@@ -73,7 +73,7 @@ export default function InteractionLogsPage() {
             </button>
           )}
         </form>
-        {!state.error && state.data && (
+        {!state.loading && !state.error && state.data && (
           <>
             <RecordTable label={title} columns={columns} rows={state.data.events}
               emptyMessage={text("Chưa có nhật ký tương tác.", "No interaction logs found.")} />

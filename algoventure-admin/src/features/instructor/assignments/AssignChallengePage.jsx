@@ -52,13 +52,13 @@ function ChallengeDelivery({ classroomId }) {
   const matchingTemplates = assignmentTemplates.filter((item) => item.title.toLocaleLowerCase("vi").includes(search));
   const pagination = usePagination(matchingTemplates, search, controls);
   const showRecipients = Boolean(stepTemplate && selected);
-  const loadRecipients = useCallback(async () => {
-    if (!showRecipients) return null;
-    return { templateId: stepTemplate, userIds: await getDeliveredRecipientIds(classroomId, stepTemplate) };
-  }, [classroomId, showRecipients, stepTemplate]);
+  const loadRecipients = useCallback(
+    () => showRecipients ? getDeliveredRecipientIds(classroomId, stepTemplate) : null,
+    [classroomId, showRecipients, stepTemplate],
+  );
   const recipients = useApiDataWithErrorToast(loadRecipients, null);
-  const recipientsReady = !recipients.loading && !recipients.error && recipients.data?.templateId === stepTemplate;
-  const eligibleIds = recipientsReady ? eligibleStudentIds(roster, recipients.data.userIds) : [];
+  const recipientsReady = !recipients.loading && !recipients.error && Array.isArray(recipients.data);
+  const eligibleIds = recipientsReady ? eligibleStudentIds(roster, recipients.data) : [];
   const selectedUserIds = selectedStudentIds(eligibleIds, recipientUserIds);
 
   useEffect(() => {
@@ -81,10 +81,6 @@ function ChallengeDelivery({ classroomId }) {
       render: (template) => template.algorithmIds.map(lessonName).join(", "),
     },
   ];
-
-  function updateSetting(field, value) {
-    setSettings((previous) => ({ ...previous, [field]: value, ...(field === "due" && !value ? { dueTime: "" } : {}) }));
-  }
 
   function next() {
     setOrderErrors({});
@@ -159,7 +155,7 @@ function ChallengeDelivery({ classroomId }) {
               <StudentRecipientPicker students={roster} eligible={eligibleIds}
                 selected={selectedUserIds} onChange={setRecipientUserIds} />
             )}
-            <ClassroomWorkSettings values={settings} onChange={updateSetting} required />
+            <ClassroomWorkSettings values={settings} setValues={setSettings} required />
             <div className="instructor-action-bar">
               <InstructorBackLink plain className="btn-secondary">{text("Hủy", "Cancel")}</InstructorBackLink>
               <button className="btn-primary" type="submit" disabled={!selectedUserIds.length}>
