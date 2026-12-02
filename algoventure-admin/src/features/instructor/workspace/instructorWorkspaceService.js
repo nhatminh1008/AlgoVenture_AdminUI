@@ -39,6 +39,14 @@ export function saveClassroom(values, id) {
   });
 }
 
+export function getClassroomJoinCode(classId) {
+  return api(`/instructor/classes/${encodeURIComponent(classId)}/join-code`);
+}
+
+export function issueClassroomJoinCode(classId) {
+  return api(`/instructor/classes/${encodeURIComponent(classId)}/join-code`, { method: "POST" });
+}
+
 export function fetchQuizRecipientOptions(classId, quizId) {
   return api(`/instructor/classes/${encodeURIComponent(classId)}/quizzes/${encodeURIComponent(quizId)}/recipients`);
 }

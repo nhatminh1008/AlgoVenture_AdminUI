@@ -336,6 +336,8 @@ export const english = {
   "Hướng dẫn cho sinh viên": "Instructions for students",
   "Bộ thử thách đã lưu trữ.": "Challenge set archived.",
   "Lớp học đã lưu trữ.": "Classroom archived.",
+  "Không tìm thấy dữ liệu trong phạm vi tài khoản của bạn.": "This content is unavailable for your account.",
+  "Chưa cấp được mã tham gia. Vui lòng thử lại.": "Could not issue a join code. Try again.",
   "Bộ thử thách đã đóng.": "Challenge set closed.",
   "Bộ bài đã công bố. Không thể chỉnh sửa nội dung.": "This set has been published. Its content is read-only.",
   "đã chọn": "selected",
@@ -599,3 +601,10 @@ export const english = {
   "Thêm học viên vào lớp": "Add learner to classroom",
   "Gỡ học viên khỏi lớp": "Remove learner from classroom",
 };
+
+export function translateToEnglish(message) {
+  if (Object.hasOwn(english, message)) return english[message];
+
+  const requestFailure = /^Yêu cầu thất bại \((\d{3})\)\.$/.exec(message);
+  return requestFailure ? `Request failed (${requestFailure[1]}).` : message;
+}

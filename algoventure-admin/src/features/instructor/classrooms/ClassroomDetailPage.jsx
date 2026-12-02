@@ -13,6 +13,7 @@ import { getLevel } from "../../../shared/curriculum/curriculumCatalog";
 import AssignmentDeliveryTable from "../assignments/AssignmentDeliveryTable";
 import ClassNavigation from "./ClassNavigation";
 import ClassroomArchivedNotice from "./ClassroomArchivedNotice";
+import ClassroomJoinCode from "./ClassroomJoinCode";
 import ClassQuizzes from "../quizzes/ClassQuizzes";
 import { StudentSearch } from "../reports/StudentProgressLinks";
 import { filterStudents } from "../reports/filterStudents";
@@ -66,7 +67,7 @@ export default function ClassroomDetailPage() {
         {classroom.archivedAt ? (
           <span className="instructor-badge instructor-badge-closed">{text("Đã lưu trữ")}</span>
         ) : (
-          <div className="instructor-invite"><span>{text("Mã tham gia")}</span><strong>{classroom.inviteCode}</strong></div>
+          <ClassroomJoinCode key={classId} classId={classId} />
         )}
       </div>
       {classroom.archivedAt && <ClassroomArchivedNotice />}

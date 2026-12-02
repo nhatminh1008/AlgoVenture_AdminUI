@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { api } from "../src/api/apiClient.js";
+import { translateToEnglish } from "../src/preferences/english.js";
 
 test("API writes use server CSRF tokens and cookies; logout rotates the client token", async () => {
   const originalFetch = globalThis.fetch;
@@ -76,6 +77,17 @@ test("an unauthorized JSON null response still expires the session", async (t) =
   });
   assert.equal(dispatch.mock.callCount(), 1);
   assert.equal(dispatch.mock.calls[0].arguments[0].type, "auth-expired");
+});
+
+test("a route without an API error message can display its HTTP status in English", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => Response.json({ error: "Not Found" }, { status: 404 }));
+
+  await assert.rejects(api("/instructor/classes/class-1/join-code"), (error) => {
+    assert.equal(error.status, 404);
+    assert.equal(error.message, "Yêu cầu thất bại (404).");
+    assert.equal(translateToEnglish(error.message), "Request failed (404).");
+    return true;
+  });
 });
 
 test("a write retries CSRF after incomplete token responses", async (t) => {
