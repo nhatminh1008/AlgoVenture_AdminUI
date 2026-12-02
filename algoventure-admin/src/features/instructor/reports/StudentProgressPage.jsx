@@ -13,7 +13,7 @@ import InstructorLink from "../workspace/InstructorLink";
 import { PageHeader } from "../workspace/PageHeader";
 import { useInstructorParams } from "../workspace/useInstructorParams";
 import { filterStudents } from "./filterStudents";
-import { DueDate, RecordStatus, ReportLoad } from "./ProgressReporting";
+import { DueDate, QuizScore, RecordStatus, ReportLoad } from "./ProgressReporting";
 import { getAssignmentResults, getQuizResults, studentProgressPath } from "./progressService";
 import { useReportDate, useReportTime } from "./reportTime";
 import "./StudentProgress.css";
@@ -157,7 +157,9 @@ function ProgressTable({ rows, kind, workId, pagination, tableSearch }) {
   );
   else if (workId && kind === "quizzes") columns.push(
     { key: "status", title: text("Trạng thái nộp", "Submission status"), render: ({ quiz }) => <RecordStatus record={quiz} quiz compact /> },
-    { key: "score", title: text("Điểm", "Score"), render: ({ quiz }) => <Score value={quiz.statistics.bestScore} /> },
+    { key: "score", title: text("Điểm", "Score"), render: ({ quiz }) => <strong className="text-portal-ink">
+      <QuizScore points={quiz.statistics.bestPoints} maxPoints={quiz.maxPoints} />
+    </strong> },
     { key: "due", title: text("Hạn (UTC+7)"), render: ({ quiz }) => <DueDate record={quiz} /> },
     { key: "submitted", title: text("Nộp gần nhất (UTC+7)", "Latest submission (UTC+7)"), render: ({ quiz }) => reportTime(quiz.statistics.latestSubmittedAt) },
   );
@@ -201,8 +203,4 @@ function ProgressTable({ rows, kind, workId, pagination, tableSearch }) {
       emptyMessage={text("Không có sinh viên phù hợp.", "No matching students.")} />
     <Pagination pagination={pagination} />
   </>;
-}
-
-function Score({ value }) {
-  return <strong className="tabular-nums text-portal-ink">{value ?? "—"}</strong>;
 }

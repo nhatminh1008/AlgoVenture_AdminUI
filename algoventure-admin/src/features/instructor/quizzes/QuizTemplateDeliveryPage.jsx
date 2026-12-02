@@ -14,6 +14,7 @@ import { PageHeader } from "../workspace/PageHeader";
 import StudentRecipientPicker from "../workspace/StudentRecipientPicker";
 import { eligibleStudentIds, selectedStudentIds } from "../workspace/studentRecipients";
 import { useClassrooms } from "../workspace/useClassrooms";
+import { useClassroomDeadline } from "../workspace/useClassroomDeadline";
 import { useInstructorNavigation } from "../workspace/useInstructorNavigation";
 import { deliverQuizTemplate, getQuizTemplates, quizTemplatePath } from "./quizTemplateService";
 import { translateQuizError, validateQuizTemplate } from "./quizValidation";
@@ -43,11 +44,12 @@ function QuizDelivery({ templateId, preferredClassId }) {
   const roster = students.filter(student => student.classId === classId);
   const eligible = eligibleStudentIds(roster);
   const recipients = selectedStudentIds(eligible, selection);
-  const validation = template ? validateQuizTemplate(template, "Published") : "";
+  const validation = template ? validateQuizTemplate(template) : "";
+  const deadline = useClassroomDeadline(settings, Boolean(template && !validation), { required: false });
 
   async function deliver(event) {
     event.preventDefault();
-    if (!user?.id || !template || validation || !classroom || !recipients.length || submitting.current) return;
+    if (!user?.id || !template || validation || !classroom || !recipients.length || submitting.current || !deadline.validate()) return;
     submitting.current = true;
     setBusy(true);
     setSelection(recipients);
@@ -62,6 +64,7 @@ function QuizDelivery({ templateId, preferredClassId }) {
         message: text(`Đã giao quiz cho ${quiz.recipientCount} sinh viên.`,
           `Quiz assigned to ${quiz.recipientCount} ${quiz.recipientCount === 1 ? "student" : "students"}.`) });
     } catch (failure) {
+      if (deadline.showServerError(failure.fields)) return;
       toast(translateQuizError(failure.message, text), true);
       if (failure.status === 409) await refresh();
     } finally {
@@ -80,12 +83,19 @@ function QuizDelivery({ templateId, preferredClassId }) {
     <div className="instructor-authoring mx-auto max-w-6xl">
       <InstructorBackLink />
       <PageHeader title={text("Giao quiz", "Assign quiz")} />
-      <form onSubmit={deliver}>
+      {validation ? (
+        <section className="instructor-compact-panel panel space-y-5 p-5">
+          <p className="font-semibold">{template.title}</p>
+          <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">
+            {translateQuizError(validation, text)}
+          </p>
+          <InstructorLink className="btn-secondary" to={quizTemplatePath(template.id, "edit", preferredClassId)}>
+            {template.locked ? text("Quay lại đề quiz", "Back to quiz template") : text("Chỉnh sửa bản nháp", "Edit draft")}
+          </InstructorLink>
+        </section>
+      ) : <form onSubmit={deliver}>
         <fieldset className="instructor-compact-panel panel space-y-5 p-5" disabled={busy}>
           <p className="font-semibold">{template.title}</p>
-          {validation && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">
-            {translateQuizError(validation, text)}
-          </p>}
           <label className="block max-w-sm">
             <span className="field-label">{text("Lớp học")}</span>
             <select className="field" value={classroom?.id ?? ""} required onChange={event => {
@@ -100,17 +110,17 @@ function QuizDelivery({ templateId, preferredClassId }) {
             {text("Hãy tạo lớp học trước khi giao quiz.", "Create a classroom before assigning this quiz.")}
           </p>}
           {classroom && <StudentRecipientPicker students={roster} eligible={eligible} selected={recipients} onChange={setSelection} quiz />}
-          <ClassroomWorkSettings values={settings} setValues={setSettings} quiz />
+          <ClassroomWorkSettings values={settings} setValues={setSettings} quiz deadline={deadline} />
           <div className="instructor-action-bar">
             <InstructorLink className="btn-secondary" to={quizTemplatePath(template.id, "edit", preferredClassId)}>
               {text("Quay lại đề quiz", "Back to quiz template")}
             </InstructorLink>
-            <button className="btn-primary" type="submit" disabled={!recipients.length || Boolean(validation)}>
+            <button className="btn-primary" type="submit" disabled={!recipients.length || !deadline.canSubmit}>
               <Send size={16} aria-hidden="true" />{busy ? text("Đang lưu…") : text("Xác nhận giao quiz", "Confirm quiz assignment")}
             </button>
           </div>
         </fieldset>
-      </form>
+      </form>}
     </div>
   );
 }

@@ -33,9 +33,9 @@ export default function ClassroomWorkSettings({ values, setValues, disabled, req
         {deadline && <p id={`${id}-time-error`} aria-live="polite" className="classroom-deadline-error text-sm not-empty:mt-1">{timeError && text(timeError)}</p>}
         <p id={`${id}-time-hint`} className="mt-1 text-xs text-portal-muted">{text("Để trống để nhận bài đến hết ngày.", "Leave blank to accept work until the end of the day.")}</p>
       </div>
-      <p className="text-sm text-portal-muted sm:col-span-2">{quiz
-        ? text("Học viên được nộp quiz một lần.", "Learners can submit the quiz once.")
-        : text("Học viên có một lượt bắt đầu mỗi màn hoặc chặng, kể cả khi thoát giữa chừng.", "Learners have one start per level or stage, including runs they leave early.")}</p>
+      {!quiz && <p className="text-sm text-portal-muted sm:col-span-2">
+        {text("Học viên có một lượt bắt đầu mỗi màn hoặc chặng, kể cả khi thoát giữa chừng.", "Learners have one start per level or stage, including runs they leave early.")}
+      </p>}
     </div>
   );
 }

@@ -8,10 +8,28 @@ import { Eye, Plus, Save, Send } from "lucide-react";
 import { PageHeader } from "../workspace/PageHeader";
 import InstructorBackLink from "../workspace/InstructorBackLink";
 import { useInstructorNavigation } from "../workspace/useInstructorNavigation";
-import { createQuestion, translateQuizError, validateQuizTemplate, MAX_QUESTIONS } from "./quizValidation";
+import {
+  createQuestion, DUPLICATE_CHOICE, MAX_QUESTIONS, quizFieldProps, quizQuestionIndex, translateQuizError, validateQuizFields,
+} from "./quizValidation";
 import QuizPreview from "./QuizPreview";
 import QuizQuestionEditor from "./QuizQuestionEditor";
+import QuizFieldError from "./QuizFieldError";
 import { quizTemplatePath, saveQuizTemplate } from "./quizTemplateService";
+
+function fieldKey(form, field) {
+  const question = form.questions[quizQuestionIndex(field)];
+  if (!question) return field;
+  const suffix = field.replace(/^questions\[\d+\]/, "");
+  const option = /^\.options\[(\d+)\]/.exec(suffix);
+  return JSON.stringify(option ? [question.id, question.options?.[Number(option[1])]?.id, "option"] : [question.id, suffix]);
+}
+
+function editorField(path) {
+  if (/^questions\[\d+\]\.options\[\d+\](?:\.id|\.<list element>)?$/.test(path))
+    return path.replace(/(?:\.id|\.<list element>)?$/, ".text");
+  if (/^questions\[\d+\](?:\.id|\.<list element>)$/.test(path)) return path.split(".")[0];
+  return path;
+}
 
 export default function QuizEditorForm({ existing, preferredClassId }) {
   const text = useText();
@@ -29,25 +47,63 @@ export default function QuizEditorForm({ existing, preferredClassId }) {
   );
   const pagination = usePagination(form.questions, form.id, controls);
   const [isSaving, setIsSaving] = useState(false);
-  const [showChoiceErrors, setShowChoiceErrors] = useState(false);
-  const [choiceFocus, setChoiceFocus] = useState(null);
-  const handledChoiceFocus = useRef(null);
+  const [showErrors, setShowErrors] = useState(Boolean(existing));
+  const [touchedFields, setTouchedFields] = useState(() => new Set());
+  const [serverErrors, setServerErrors] = useState({});
+  const [fieldFocus, setFieldFocus] = useState(null);
+  const editor = useRef(null);
+  const handledFocus = useRef(null);
   const submitting = useRef(false);
-  const preview = controls.params.get("preview") === "1" && !validateQuizTemplate(form, "Published");
+  const errors = { ...serverErrors, ...validateQuizFields(form) };
+  const preview = controls.params.get("preview") === "1" && !Object.keys(errors).length;
 
   useEffect(() => {
-    if (!choiceFocus || handledChoiceFocus.current === choiceFocus) return;
-    const input = document.getElementById(`question-${choiceFocus.id}`)?.querySelector('input[aria-invalid="true"]');
-    if (input) {
-      input.focus();
-      handledChoiceFocus.current = choiceFocus;
+    if (!fieldFocus || handledFocus.current === fieldFocus) return;
+    const fields = Array.from(editor.current?.querySelectorAll("[data-quiz-field]") ?? []);
+    const target = fields.find((input) => input.dataset.quizField === fieldFocus.field)
+      ?? fields.find((input) => input.dataset.quizField === fieldFocus.field.split(".")[0]);
+    if (target) {
+      target.focus();
+      handledFocus.current = fieldFocus;
     }
-  }, [choiceFocus, pagination.page]);
+  }, [fieldFocus, pagination.page]);
+
+  function markTouched(field) {
+    const key = fieldKey(form, field);
+    setTouchedFields((current) => current.has(key) ? current : new Set([...current, key]));
+  }
+
+  function touchField(event) {
+    const field = event.target.dataset.quizField;
+    if (field) markTouched(field);
+  }
+
+  function visibleError(field) {
+    const error = errors[field];
+    if (error && (showErrors || error === DUPLICATE_CHOICE || touchedFields.has(fieldKey(form, field)))) return error;
+    return undefined;
+  }
+
+  function revealErrors(invalidFields) {
+    const field = Object.keys(invalidFields)[0];
+    if (!field) return false;
+    setShowErrors(true);
+    const questionIndex = quizQuestionIndex(field);
+    if (questionIndex >= 0) pagination.setPage(Math.floor(questionIndex / 10));
+    setFieldFocus({ field });
+    return true;
+  }
 
   function update(field, value) {
+    setServerErrors({});
     setForm((previous) => ({ ...previous, [field]: value }));
   }
   function updateQuestion(id, values) {
+    setServerErrors({});
+    if (Object.hasOwn(values, "correctOptionId")) {
+      const index = form.questions.findIndex((question) => question.id === id);
+      markTouched(`questions[${index}].correctOptionId`);
+    }
     setForm((previous) => ({
       ...previous,
       questions: previous.questions.map((question) =>
@@ -64,20 +120,7 @@ export default function QuizEditorForm({ existing, preferredClassId }) {
     update("questions", questions);
   }
   async function save(assign = false) {
-    if (submitting.current) return;
-    const validation = validateQuizTemplate(form, assign ? "Published" : "Draft");
-    if (validation) {
-      if (assign) {
-        setShowChoiceErrors(true);
-        const questionIndex = form.questions.findIndex(question => question.options.some(option => !option.text.trim()));
-        if (questionIndex >= 0) {
-          pagination.setPage(Math.floor(questionIndex / 10));
-          setChoiceFocus({ id: form.questions[questionIndex].id });
-        }
-      }
-      toast(translateQuizError(validation, text), true);
-      return;
-    }
+    if (submitting.current || revealErrors(errors)) return;
     submitting.current = true;
     setIsSaving(true);
     try {
@@ -86,18 +129,16 @@ export default function QuizEditorForm({ existing, preferredClassId }) {
       finish({ to: assign ? quizTemplatePath(template.id, "assign", preferredClassId) : library,
         message: text("Đã lưu bản nháp bộ câu hỏi.") });
     } catch (failure) {
-      toast(translateQuizError(failure.message, text), true);
+      const fields = Object.fromEntries(Object.entries(failure.fields ?? {}).map(([path, message]) => [editorField(path), message]));
+      if (revealErrors(fields)) setServerErrors(fields);
+      else toast(translateQuizError(failure.message, text), true);
     } finally {
       submitting.current = false;
       setIsSaving(false);
     }
   }
   function showPreview() {
-    const validation = validateQuizTemplate(form, "Published");
-    if (validation) toast(translateQuizError(validation, text), true);
-    else {
-      controls.set("preview", "1", true);
-    }
+    if (!revealErrors(errors)) controls.set("preview", "1", true);
   }
   if (controls.params.has("preview") && !preview) {
     return <div className="panel p-8">
@@ -154,7 +195,7 @@ export default function QuizEditorForm({ existing, preferredClassId }) {
       {preview ? (
         <QuizPreview quiz={form} />
       ) : (
-        <div className="quiz-editor-workspace">
+        <div className="quiz-editor-workspace" ref={editor} onChangeCapture={touchField} onBlurCapture={touchField}>
           <section className="instructor-compact-panel panel space-y-5 p-6">
             <div className="flex flex-wrap gap-2 text-xs">
               <span className="rounded-full bg-amber-50 px-3 py-1 text-amber-700">
@@ -165,17 +206,22 @@ export default function QuizEditorForm({ existing, preferredClassId }) {
               <span className="field-label">{text("Tên bộ câu hỏi *")}</span>
               <input
                 className="field"
+                {...quizFieldProps("title", visibleError("title"))}
+                aria-label={text("Tên bộ câu hỏi *")}
                 disabled={isSaving}
                 maxLength={100}
                 value={form.title}
                 onChange={(event) => update("title", event.target.value)}
                 placeholder={text("VD: Kiểm tra kiến thức Bubble Sort")}
               />
+              <QuizFieldError field="title" error={visibleError("title")} />
             </label>
             <label className="block">
               <span className="field-label">{text("Hướng dẫn")}</span>
               <textarea
                 className="field"
+                {...quizFieldProps("description", visibleError("description"))}
+                aria-label={text("Hướng dẫn")}
                 disabled={isSaving}
                 rows={3}
                 maxLength={1000}
@@ -185,7 +231,10 @@ export default function QuizEditorForm({ existing, preferredClassId }) {
                 }
                 placeholder={text("Nội dung và mục tiêu của bộ câu hỏi...")}
               />
+              <QuizFieldError field="description" error={visibleError("description")} />
             </label>
+            <QuizFieldError field="materialIds" error={visibleError("materialIds")} />
+            <QuizFieldError field="due" error={visibleError("due")} />
           </section>
           <aside className="quiz-editor-summary min-w-0 space-y-5">
             <section className="instructor-compact-panel panel p-5">
@@ -209,12 +258,17 @@ export default function QuizEditorForm({ existing, preferredClassId }) {
               </dl>
               <nav className="quiz-question-nav" aria-label={text("Danh sách câu hỏi")}>{pagination.items.map((question, offset) => <a key={question.id} href={`#question-${question.id}`}>{pagination.page * 10 + offset + 1}</a>)}</nav>
             </section>
+            {form.questions.length >= MAX_QUESTIONS && visibleError("questions") && (
+              <div className="panel p-4" tabIndex={-1} {...quizFieldProps("questions", visibleError("questions"))}>
+                <QuizFieldError field="questions" error={visibleError("questions")} />
+              </div>
+            )}
           </aside>
           <div className="quiz-editor-questions min-w-0 space-y-5">
             <Pagination pagination={pagination} />
             {pagination.items.map((question, offset) => (
               <QuizQuestionEditor
-                showChoiceErrors={showChoiceErrors}
+                visibleError={visibleError}
                 key={question.id}
                 question={question}
                 index={pagination.page * 10 + offset}
@@ -229,6 +283,7 @@ export default function QuizEditorForm({ existing, preferredClassId }) {
             ))}
             <button
               className="btn-secondary w-full border-dashed"
+              {...(form.questions.length < MAX_QUESTIONS ? quizFieldProps("questions", visibleError("questions")) : {})}
               disabled={isSaving || form.questions.length >= MAX_QUESTIONS}
               onClick={() => {
                 pagination.setPage(Math.floor(form.questions.length / 10));
@@ -238,6 +293,7 @@ export default function QuizEditorForm({ existing, preferredClassId }) {
               <Plus size={17} />
               {text("Thêm câu hỏi (")}{form.questions.length}/{MAX_QUESTIONS})
             </button>
+            {form.questions.length < MAX_QUESTIONS && <QuizFieldError field="questions" error={visibleError("questions")} />}
           </div>
         </div>
       )}

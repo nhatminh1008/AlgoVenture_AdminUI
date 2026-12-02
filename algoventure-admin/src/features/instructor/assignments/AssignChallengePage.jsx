@@ -21,7 +21,7 @@ import { workSettings } from "../workspace/classroomWorkPolicy";
 import StudentRecipientPicker from "../workspace/StudentRecipientPicker";
 import { eligibleStudentIds, selectedStudentIds } from "../workspace/studentRecipients";
 import { startingOrderFieldErrors } from "../../../shared/curriculum/sortOrder";
-import { useChallengeDeadline } from "./useChallengeDeadline";
+import { useClassroomDeadline } from "../workspace/useClassroomDeadline";
 
 export default function AssignChallengePage() {
   const { classId } = useParams();
@@ -53,7 +53,7 @@ function ChallengeDelivery({ classroomId }) {
   const matchingTemplates = assignmentTemplates.filter((item) => item.title.toLocaleLowerCase("vi").includes(search));
   const pagination = usePagination(matchingTemplates, search, controls);
   const showRecipients = Boolean(stepTemplate && selected);
-  const deadline = useChallengeDeadline(settings, showRecipients);
+  const deadline = useClassroomDeadline(settings, showRecipients);
   const loadRecipients = useCallback(
     () => showRecipients ? getDeliveredRecipientIds(classroomId, stepTemplate) : null,
     [classroomId, showRecipients, stepTemplate],

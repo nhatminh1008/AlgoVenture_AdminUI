@@ -5,7 +5,7 @@ export default function StudentRecipientPicker({ students, eligible, selected, o
   const eligibleIds = new Set(eligible);
   const selectedIds = new Set(selected);
   const allSelected = eligible.length > 0 && selected.length === eligible.length;
-  if (!students.length) return <p className="text-sm text-portal-muted">{text("Chưa có sinh viên tham gia")}</p>;
+  if (!students.length) return <p className="text-sm text-[color:var(--portal-danger-ink)]">{text("Chưa có sinh viên tham gia")}</p>;
   return (
     <div className="space-y-3">
       <label className="instructor-pick flex items-center gap-3 font-semibold">

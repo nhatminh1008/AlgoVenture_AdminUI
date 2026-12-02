@@ -1,7 +1,7 @@
 import { validateQuizTemplate } from "./quizValidation.js";
 
 export function gradeQuiz(quiz, answers) {
-  const error = validateQuizTemplate(quiz, "Published");
+  const error = validateQuizTemplate(quiz);
   if (error) throw new Error(error);
   const results = quiz.questions.map((question) => {
     const correct = answers[question.id] === question.correctOptionId;

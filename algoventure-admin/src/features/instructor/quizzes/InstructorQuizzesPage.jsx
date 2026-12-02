@@ -13,6 +13,7 @@ import { PageHeader } from "../workspace/PageHeader";
 import { useInstructorParams } from "../workspace/useInstructorParams";
 import { useInstructorNavigation } from "../workspace/useInstructorNavigation";
 import { archiveQuizTemplate, duplicateQuizTemplate, getQuizTemplates, quizTemplatePath } from "./quizTemplateService";
+import { translateQuizError, validateQuizTemplate } from "./quizValidation";
 
 export default function InstructorQuizzesPage() {
   const text = useText();
@@ -59,23 +60,29 @@ export default function InstructorQuizzesPage() {
     { key: "title", title: text("Tên bộ câu hỏi", "Quiz name"), layout: "primary", render: item => item.title },
     { key: "questions", title: text("Số câu hỏi"), render: item => item.questions.length },
     { key: "status", title: text("Trạng thái"), render: item => item.locked ? text("Đã khóa", "Locked") : text("Bản nháp") },
-    { key: "actions", title: text("Thao tác"), layout: "actions", render: item => (
-      <div className="table-actions">
-        <InstructorLink className="btn-row-action" to={quizTemplatePath(item.id, "edit", classId)}>
-          {item.locked ? text("Xem chi tiết") : text("Chỉnh sửa")}
-        </InstructorLink>
-        <InstructorLink className="btn-row-action" to={quizTemplatePath(item.id, "assign", classId)}>
-          {text("Giao cho lớp", "Assign to class")}
-        </InstructorLink>
-        <button type="button" className="btn-row-action" disabled={busyId !== null} onClick={() => void duplicate(item)}>
-          {text("Nhân bản đề", "Duplicate template")}
-        </button>
-        {!item.locked && <button type="button" disabled={busyId !== null}
-          className="btn-row-action btn-row-action-danger" onClick={() => void archive(item)}>
-          {text("Xóa bản nháp", "Delete draft")}
-        </button>}
-      </div>
-    ) },
+    { key: "actions", title: text("Thao tác"), layout: "actions", render: item => {
+      const validation = validateQuizTemplate(item);
+      return <>
+        {validation && <p className="quiz-field-error mb-2 text-sm">{translateQuizError(validation, text)}</p>}
+        <div className="table-actions">
+          <InstructorLink className="btn-row-action" to={quizTemplatePath(item.id, "edit", classId)}>
+            {item.locked ? text("Xem chi tiết") : validation ? text("Chỉnh sửa bản nháp", "Edit draft") : text("Chỉnh sửa")}
+          </InstructorLink>
+          {!validation && <>
+            <InstructorLink className="btn-row-action" to={quizTemplatePath(item.id, "assign", classId)}>
+              {text("Giao cho lớp", "Assign to class")}
+            </InstructorLink>
+            <button type="button" className="btn-row-action" disabled={busyId !== null} onClick={() => void duplicate(item)}>
+              {text("Nhân bản đề", "Duplicate template")}
+            </button>
+          </>}
+          {!item.locked && <button type="button" disabled={busyId !== null}
+            className="btn-row-action btn-row-action-danger" onClick={() => void archive(item)}>
+            {text("Xóa bản nháp", "Delete draft")}
+          </button>}
+        </div>
+      </>;
+    } },
   ];
   return (
     <div className="mx-auto max-w-6xl">

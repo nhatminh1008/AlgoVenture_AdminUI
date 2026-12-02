@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
-import { challengeDeadlineMessages, challengeDeadlineStatus } from "../workspace/classroomWorkPolicy";
+import { classroomDeadlineMessages, classroomDeadlineStatus } from "./classroomWorkPolicy";
 
 const MAX_TIMEOUT_MS = 2_147_483_647;
 
-export function useChallengeDeadline(values, active) {
+export function useClassroomDeadline(values, active, { required = true } = {}) {
   const { due, dueTime } = values;
   const [now, setNow] = useState(Date.now);
   const [inputErrors, setInputErrors] = useState({});
   const [serverError, setServerError] = useState(null);
-  const status = challengeDeadlineStatus(values, now);
+  const status = classroomDeadlineStatus(values, now, { required });
 
   useEffect(() => {
     if (!active) return;
@@ -17,7 +17,7 @@ export function useChallengeDeadline(values, active) {
       clearTimeout(timeout);
       const current = Date.now();
       setNow(current);
-      const { recheckAt } = challengeDeadlineStatus({ due, dueTime }, current);
+      const { recheckAt } = classroomDeadlineStatus({ due, dueTime }, current, { required });
       if (recheckAt) timeout = setTimeout(check, Math.min(recheckAt - current, MAX_TIMEOUT_MS));
     }
     check();
@@ -28,16 +28,16 @@ export function useChallengeDeadline(values, active) {
       window.removeEventListener("focus", check);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [active, due, dueTime]);
+  }, [active, due, dueTime, required]);
 
   function deadlineError(result, showRequired) {
-    if (inputErrors.due) return { field: "due", message: challengeDeadlineMessages.invalidDate };
+    if (inputErrors.due) return { field: "due", message: classroomDeadlineMessages.invalidDate };
     if (result.field === "due" && (result.reason !== "required" || showRequired)) {
-      return { field: "due", message: challengeDeadlineMessages[result.reason] };
+      return { field: "due", message: classroomDeadlineMessages[result.reason] };
     }
-    if (inputErrors.dueTime) return { field: "dueTime", message: challengeDeadlineMessages.invalidTime };
+    if (inputErrors.dueTime) return { field: "dueTime", message: classroomDeadlineMessages.invalidTime };
     if (result.field === "dueTime") {
-      return { field: "dueTime", message: challengeDeadlineMessages[result.reason] };
+      return { field: "dueTime", message: classroomDeadlineMessages[result.reason] };
     }
     return serverError;
   }
@@ -57,7 +57,7 @@ export function useChallengeDeadline(values, active) {
     },
     validate() {
       const current = Date.now();
-      const result = challengeDeadlineStatus(values, current);
+      const result = classroomDeadlineStatus(values, current, { required });
       setNow(current);
       return !deadlineError(result, true);
     },

@@ -4,17 +4,21 @@ export function workSettings(values) {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export const challengeDeadlineMessages = {
+export const classroomDeadlineMessages = {
   required: "Hãy chọn ngày hết hạn.",
   invalidDate: "Hãy nhập ngày hết hạn hợp lệ.",
   invalidTime: "Hãy nhập giờ hết hạn hợp lệ.",
+  dateBeforeTime: "Hãy chọn ngày trước khi đặt giờ hết hạn.",
   pastDate: "Ngày hết hạn đã qua. Hãy chọn hôm nay hoặc một ngày sau đó.",
   pastTime: "Giờ hết hạn phải sau thời điểm hiện tại (UTC+7).",
 };
 
-export function challengeDeadlineStatus(values, now = Date.now()) {
+export function classroomDeadlineStatus(values, now = Date.now(), { required = true } = {}) {
   const { due } = values;
-  if (!due) return { field: "due", reason: "required" };
+  if (!due) {
+    if (values.dueTime?.trim()) return { field: "due", reason: "dateBeforeTime" };
+    return required ? { field: "due", reason: "required" } : {};
+  }
 
   const date = due.replace(/^\d{5,6}(?=-)/, (year) => `+${year.padStart(6, "0")}`);
   const dayEnd = Date.parse(`${date}T00:00:00+07:00`) + DAY_MS;

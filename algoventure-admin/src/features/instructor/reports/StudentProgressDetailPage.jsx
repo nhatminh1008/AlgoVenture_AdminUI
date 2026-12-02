@@ -8,7 +8,7 @@ import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithEr
 import { usePagination } from "../../../shared/hooks/usePagination";
 import { useClassrooms } from "../workspace/useClassrooms";
 import InstructorLink from "../workspace/InstructorLink";
-import { DueDate, PracticeOutcome, RecordStatus, ReportLoad, StudentReportCard, StudentReportHeader } from "./ProgressReporting";
+import { DueDate, PracticeOutcome, QuizScore, RecordStatus, ReportLoad, StudentReportCard, StudentReportHeader } from "./ProgressReporting";
 import { useReportTime } from "./reportTime";
 import {
   getStudentAssignment, getStudentProgress, practiceHistoryPath, studentAssignmentPath, studentProgressPath,
@@ -83,7 +83,8 @@ function StudentReport({ report, path }) {
       ) : <strong>{record.title}</strong>,
     },
     { key: "status", title: text("Trạng thái"), render: (record) => <RecordStatus record={record} quiz compact /> },
-    { key: "best", title: text("Điểm", "Score"), render: (record) => record.statistics.bestScore ?? "—" },
+    { key: "best", title: text("Điểm", "Score"), render: (quiz) => <QuizScore
+      points={quiz.statistics.bestPoints} maxPoints={quiz.maxPoints} /> },
     { key: "due", title: text("Hạn (UTC+7)"), render: (record) => <DueDate record={record} /> },
     { key: "submitted", title: text("Nộp gần nhất (UTC+7)", "Latest submission (UTC+7)"), render: (record) => reportTime(record.statistics.latestSubmittedAt) },
   ];

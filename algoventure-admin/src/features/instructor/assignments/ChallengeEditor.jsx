@@ -14,7 +14,7 @@ import StudentRecipientPicker from "../workspace/StudentRecipientPicker";
 import { eligibleStudentIds, selectedStudentIds } from "../workspace/studentRecipients";
 import { workSettings } from "../workspace/classroomWorkPolicy";
 import { pendingDelivery } from "./deliveryIntent";
-import { useChallengeDeadline } from "./useChallengeDeadline";
+import { useClassroomDeadline } from "../workspace/useClassroomDeadline";
 
 import { startingOrderFieldErrors } from "../../../shared/curriculum/sortOrder.js";
 import ChallengeLessonConfig from "./ChallengeLessonConfig";
@@ -44,7 +44,7 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
   const [startingOrderErrors, setStartingOrderErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [assigning, setAssigning] = useState(false);
-  const deadline = useChallengeDeadline(form, assigning);
+  const deadline = useClassroomDeadline(form, assigning);
   const [selection, setSelection] = useState(null);
   const submitting = useRef(false);
   const savedTemplate = useRef(null);

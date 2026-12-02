@@ -1,4 +1,15 @@
 export const MAX_QUESTIONS = 50;
+export const DUPLICATE_CHOICE = "các lựa chọn không được trùng nhau.";
+
+export const quizFieldErrorId = (field) => `quiz-error-${field}`;
+
+export function quizFieldProps(field, error) {
+  return {
+    "data-quiz-field": field,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": error ? quizFieldErrorId(field) : undefined,
+  };
+}
 
 export function translateQuizError(message, text) {
   if (message === "Some selected students are no longer in this class. Review the recipient list.")
@@ -14,11 +25,9 @@ export function translateQuizError(message, text) {
     const [, number, details] = question;
     return `${text(`Câu ${number}`, `Question ${number}`)}: ${text(details)}`;
   }
-  const maxQuestions = `Mỗi bộ có tối đa ${MAX_QUESTIONS} câu hỏi.`;
-  return message === maxQuestions
-    ? text(maxQuestions, `Each quiz can have up to ${MAX_QUESTIONS} questions.`)
-    : text(message);
+  return text(message);
 }
+
 export function createQuestion() {
   return {
     id: crypto.randomUUID(),
@@ -33,96 +42,78 @@ export function createQuestion() {
   };
 }
 
-export function validateQuizTemplate(quiz, status) {
-  if (
-    typeof quiz.title !== "string" ||
-    !quiz.title.trim() ||
-    quiz.title.trim().length > 100
-  )
-    return "Tên bộ câu hỏi cần có từ 1 đến 100 ký tự.";
-  if (typeof quiz.description !== "string" || quiz.description.length > 1000)
-    return "Hướng dẫn tối đa 1000 ký tự.";
-  if (!["Draft", "Published"].includes(status))
-    return "Trạng thái bộ câu hỏi không hợp lệ.";
-  if (
-    quiz.materialIds !== undefined && (!Array.isArray(quiz.materialIds) ||
-    quiz.materialIds.some((id) => typeof id !== "string") ||
-    new Set(quiz.materialIds).size !== quiz.materialIds.length)
-  )
-    return "Danh sách tài liệu không hợp lệ.";
-  if (
-    quiz.due &&
-    (!/^\d{4}-\d{2}-\d{2}$/.test(quiz.due) ||
-      !Number.isFinite(Date.parse(quiz.due)) ||
-      new Date(quiz.due).toISOString().slice(0, 10) !== quiz.due)
-  )
-    return "Hạn hoàn thành không hợp lệ.";
-  if (!Array.isArray(quiz.questions) || quiz.questions.length > MAX_QUESTIONS)
-    return `Mỗi bộ có tối đa ${MAX_QUESTIONS} câu hỏi.`;
-  if (status === "Published" && !quiz.questions.length)
-    return "Thêm ít nhất một câu hỏi trước khi giao cho lớp.";
-  const ids = new Set();
-  for (const [index, question] of quiz.questions.entries()) {
-    const prefix = `Câu ${index + 1}: `;
-    if (
-      !question ||
-      typeof question.id !== "string" ||
-      !question.id ||
-      ids.has(question.id)
-    )
-      return prefix + "mã câu hỏi không hợp lệ.";
-    ids.add(question.id);
-    if (
-      typeof question.prompt !== "string" ||
-      question.prompt.length > 2000 ||
-      typeof question.explanation !== "string" ||
-      question.explanation.length > 2000
-    )
-      return prefix + "nội dung và giải thích tối đa 2000 ký tự.";
-    if (
-      !Array.isArray(question.options) ||
-      question.options.length < 2 ||
-      question.options.length > 6
-    )
-      return prefix + "cần từ 2 đến 6 lựa chọn.";
-    const optionIds = new Set();
-    for (const option of question.options) {
-      if (
-        !option ||
-        typeof option.id !== "string" ||
-        !option.id ||
-        optionIds.has(option.id) ||
-        typeof option.text !== "string" ||
-        option.text.length > 500
-      )
-        return prefix + "lựa chọn không hợp lệ hoặc vượt quá 500 ký tự.";
-      optionIds.add(option.id);
-    }
-    if (
-      question.correctOptionId !== "" &&
-      !optionIds.has(question.correctOptionId)
-    )
-      return prefix + "đáp án đúng không còn trong các lựa chọn.";
-    if (
-      !Number.isInteger(question.points) ||
-      question.points < 1 ||
-      question.points > 20
-    )
-      return prefix + "điểm phải là số nguyên từ 1 đến 20.";
-    if (status === "Published") {
-      if (!question.prompt.trim()) return prefix + "nhập nội dung câu hỏi.";
-      if (question.options.some((option) => !option.text.trim()))
-        return prefix + "nhập nội dung cho tất cả lựa chọn.";
-      if (
-        new Set(
-          question.options.map((option) =>
-            option.text.trim().toLocaleLowerCase(),
-          ),
-        ).size !== question.options.length
-      )
-        return prefix + "các lựa chọn không được trùng nhau.";
-      if (!question.correctOptionId) return prefix + "chọn một đáp án đúng.";
-    }
+const textWithin = (value, max) => typeof value === "string" && value.length <= max;
+const validId = (value) => textWithin(value, 100) && Boolean(value.trim());
+
+export function validateQuizFields(quiz) {
+  const errors = {};
+  if (!textWithin(quiz.title, 100) || !quiz.title.trim())
+    errors.title = "Tên bộ câu hỏi cần có từ 1 đến 100 ký tự.";
+  if (!textWithin(quiz.description, 1000)) errors.description = "Hướng dẫn tối đa 1000 ký tự.";
+  if (quiz.materialIds !== undefined && (!Array.isArray(quiz.materialIds) ||
+      quiz.materialIds.some((id) => typeof id !== "string") ||
+      new Set(quiz.materialIds).size !== quiz.materialIds.length))
+    errors.materialIds = "Danh sách tài liệu không hợp lệ.";
+  if (quiz.due && (!/^\d{4}-\d{2}-\d{2}$/.test(quiz.due) ||
+      !Number.isFinite(Date.parse(quiz.due)) || new Date(quiz.due).toISOString().slice(0, 10) !== quiz.due))
+    errors.due = "Hạn hoàn thành không hợp lệ.";
+  if (!Array.isArray(quiz.questions) || quiz.questions.length === 0) {
+    errors.questions = "Thêm ít nhất một câu hỏi.";
+    return errors;
   }
-  return "";
+  if (quiz.questions.length > MAX_QUESTIONS) errors.questions = "Mỗi bộ có tối đa 50 câu hỏi.";
+
+  const questionIds = new Set();
+  quiz.questions.forEach((question, index) => {
+    const path = `questions[${index}]`;
+    if (!question || !validId(question.id) || questionIds.has(question.id)) {
+      errors[path] = "mã câu hỏi không hợp lệ.";
+      if (!question) return;
+    }
+    questionIds.add(question.id);
+    if (!textWithin(question.prompt, 2000)) errors[`${path}.prompt`] = "nội dung câu hỏi tối đa 2000 ký tự.";
+    else if (!question.prompt.trim()) errors[`${path}.prompt`] = "nhập nội dung câu hỏi.";
+
+    const options = Array.isArray(question.options) ? question.options : [];
+    if (options.length < 2 || options.length > 6) errors[`${path}.options`] = "cần từ 2 đến 6 lựa chọn.";
+    const optionIds = new Set();
+    const labels = options.map((option) => typeof option?.text === "string" ? option.text.trim().toLowerCase() : "");
+    const labelCounts = new Map();
+    for (const label of labels) labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
+    options.forEach((option, optionIndex) => {
+      const field = `${path}.options[${optionIndex}].text`;
+      if (!option || !validId(option.id) || optionIds.has(option.id) || !textWithin(option.text, 500)) {
+        errors[field] = "lựa chọn không hợp lệ hoặc vượt quá 500 ký tự.";
+      }
+      if (!option) return;
+      optionIds.add(option.id);
+      if (typeof option.text !== "string") return;
+      const label = labels[optionIndex];
+      if (!label) errors[field] ??= "hãy nhập nội dung cho lựa chọn này.";
+      else if (labelCounts.get(label) > 1) errors[field] ??= DUPLICATE_CHOICE;
+    });
+
+    const answer = question.correctOptionId;
+    if (typeof answer !== "string" || !answer.trim())
+      errors[`${path}.correctOptionId`] = "chọn một đáp án đúng.";
+    else if (!validId(answer) || !optionIds.has(answer))
+      errors[`${path}.correctOptionId`] = "đáp án đúng không còn trong các lựa chọn.";
+    if (!textWithin(question.explanation, 2000))
+      errors[`${path}.explanation`] = "giải thích tối đa 2000 ký tự.";
+    if (!Number.isInteger(question.points) || question.points < 1 || question.points > 20)
+      errors[`${path}.points`] = "điểm phải là số nguyên từ 1 đến 20.";
+  });
+  return errors;
+}
+
+export function quizQuestionIndex(field) {
+  const match = /^questions\[(\d+)\]/.exec(field);
+  return match ? Number(match[1]) : -1;
+}
+
+export function validateQuizTemplate(quiz) {
+  const [field, message] = Object.entries(validateQuizFields(quiz))[0] ?? [];
+  if (!field) return "";
+  const index = quizQuestionIndex(field);
+  return index < 0 ? message : `Câu ${index + 1}: ${message}`;
 }

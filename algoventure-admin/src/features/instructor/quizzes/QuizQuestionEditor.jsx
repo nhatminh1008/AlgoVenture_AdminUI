@@ -1,10 +1,11 @@
 import { useText } from "../../../preferences/preferencesContext";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { useId } from "react";
+import QuizFieldError from "./QuizFieldError";
+import { quizFieldProps } from "./quizValidation";
 
 export default function QuizQuestionEditor({
   question,
-  showChoiceErrors,
+  visibleError,
   index,
   isSaving,
   isLast,
@@ -13,12 +14,19 @@ export default function QuizQuestionEditor({
   onRemove,
 }) {
   const text = useText();
-  const choiceErrorId = useId();
+  const path = `questions[${index}]`;
+  const prompt = `${path}.prompt`;
+  const options = `${path}.options`;
+  const correctAnswer = `${path}.correctOptionId`;
+  const explanation = `${path}.explanation`;
+  const points = `${path}.points`;
   return (
     <section
       id={`question-${question.id}`}
       className="instructor-compact-panel panel quiz-question-editor p-5 sm:p-6"
       aria-label={text(`Soạn câu ${index + 1}`, `Edit question ${index + 1}`)}
+      tabIndex={-1}
+      {...quizFieldProps(path, visibleError(path))}
     >
       <div className="mb-5 flex items-center justify-between gap-3">
         <h2 className="quiz-question-title"><span>{String(index + 1).padStart(2, "0")}</span>{text("Câu hỏi ")} {index + 1}</h2>
@@ -56,10 +64,13 @@ export default function QuizQuestionEditor({
           </button>
         </div>
       </div>
+      <QuizFieldError field={path} error={visibleError(path)} />
       <label className="mb-5 block">
         <span className="field-label">{text("Nội dung câu hỏi *")}</span>
         <textarea
           className="field"
+          {...quizFieldProps(prompt, visibleError(prompt))}
+          aria-label={text("Nội dung câu hỏi *")}
           disabled={isSaving}
           rows={3}
           maxLength={2000}
@@ -71,20 +82,23 @@ export default function QuizQuestionEditor({
           }
           placeholder={text("Nhập câu hỏi về thuật toán hoặc cấu trúc dữ liệu...")}
         />
+        <QuizFieldError field={prompt} error={visibleError(prompt)} />
       </label>
-      <fieldset disabled={isSaving}>
+      <fieldset disabled={isSaving} tabIndex={-1} {...quizFieldProps(options, visibleError(options))}>
         <legend className="field-label">
           {text("Lựa chọn và đáp án đúng")}
         </legend>
         <p className="mb-3 text-sm text-portal-muted">
-          {text("Đánh dấu một lựa chọn là đáp án đúng trước khi giao cho lớp.", "Mark one choice as correct before assigning the quiz.")}
+          {text("Đánh dấu một lựa chọn là đáp án đúng.", "Mark one choice as correct.")}
         </p>
+        <QuizFieldError field={options} error={visibleError(options)} />
+        <QuizFieldError field={correctAnswer} error={visibleError(correctAnswer)} />
         <div className="space-y-2">
           {question.options.map((option, optionIndex) => {
             const letter = String.fromCharCode(65 + optionIndex);
             const isCorrect = question.correctOptionId === option.id;
-            const choiceInvalid = showChoiceErrors && !option.text.trim();
-            const errorId = `${choiceErrorId}-${optionIndex}`;
+            const field = `${options}[${optionIndex}].text`;
+            const choiceError = visibleError(field);
             return (
               <div
                 key={option.id}
@@ -95,8 +109,7 @@ export default function QuizQuestionEditor({
                   <input
                     className="field"
                     aria-label={`${text("Lựa chọn", "Choice")} ${letter}`}
-                    aria-invalid={choiceInvalid ? true : undefined}
-                    aria-describedby={choiceInvalid ? errorId : undefined}
+                    {...quizFieldProps(field, choiceError)}
                     maxLength={500}
                     value={option.text}
                     onChange={(event) =>
@@ -109,9 +122,7 @@ export default function QuizQuestionEditor({
                       })
                     }
                   />
-                  {choiceInvalid && <p id={errorId} className="mt-1 text-sm text-red-700">
-                    {text("Hãy nhập nội dung cho lựa chọn này.", "Enter text for this choice.")}
-                  </p>}
+                  <QuizFieldError field={field} error={choiceError} />
                 </div>
                 <label className="quiz-option-correct col-span-2 col-start-2 row-start-2 inline-flex min-h-10 w-fit cursor-pointer items-center gap-2 text-sm font-medium text-portal-purple-strong sm:col-span-1 sm:col-start-3 sm:row-start-1">
                   <input
@@ -119,6 +130,7 @@ export default function QuizQuestionEditor({
                     name={`correct-${question.id}`}
                     className="h-4 w-4 shrink-0 accent-portal-purple"
                     checked={isCorrect}
+                    {...quizFieldProps(correctAnswer, visibleError(correctAnswer))}
                     onChange={() => onChange({ correctOptionId: option.id })}
                   />
                   {isCorrect
@@ -163,6 +175,8 @@ export default function QuizQuestionEditor({
           <span className="field-label">{text("Giải thích đáp án")}</span>
           <textarea
             className="field"
+            {...quizFieldProps(explanation, visibleError(explanation))}
+            aria-label={text("Giải thích đáp án")}
             disabled={isSaving}
             rows={2}
             maxLength={2000}
@@ -174,12 +188,15 @@ export default function QuizQuestionEditor({
             }
             placeholder={text("Vì sao đáp án này đúng?")}
           />
+          <QuizFieldError field={explanation} error={visibleError(explanation)} />
         </label>
         <label>
           <span className="field-label">{text("Điểm")}</span>
           <input
             type="number"
             className="field"
+            {...quizFieldProps(points, visibleError(points))}
+            aria-label={text("Điểm")}
             disabled={isSaving}
             min={1}
             max={20}
@@ -194,6 +211,7 @@ export default function QuizQuestionEditor({
               })
             }
           />
+          <QuizFieldError field={points} error={visibleError(points)} />
         </label>
       </div>
     </section>

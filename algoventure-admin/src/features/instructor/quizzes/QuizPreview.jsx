@@ -19,7 +19,7 @@ export default function QuizPreview({ quiz: savedQuiz }) {
       : [],
   };
   const pagination = usePagination(quiz.questions, quiz.id, useInstructorParams("previewPage"));
-  const error = validateQuizTemplate(quiz, "Published");
+  const error = validateQuizTemplate(quiz);
   if (error)
     return (
       <p className="panel p-6 text-sm text-amber-800">

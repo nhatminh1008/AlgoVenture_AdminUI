@@ -33,6 +33,11 @@ export function DueDate({ record }) {
   </time>;
 }
 
+export function QuizScore({ points, maxPoints }) {
+  const value = points != null && maxPoints != null ? `${points} / ${maxPoints}` : "—";
+  return <span className="tabular-nums">{value}</span>;
+}
+
 export function RecordStatus({ record, quiz = false, compact = false }) {
   const text = useText();
   const reception = {

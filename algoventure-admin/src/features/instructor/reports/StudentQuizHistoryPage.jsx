@@ -7,7 +7,7 @@ import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithEr
 import { useClassrooms } from "../workspace/useClassrooms";
 import InstructorLink from "../workspace/InstructorLink";
 import { progressResultsPath } from "../workspace/useInstructorNavigation";
-import { DueDate, RecordStatus, ReportLoad, StudentReportCard, StudentReportHeader } from "./ProgressReporting";
+import { DueDate, QuizScore, RecordStatus, ReportLoad, StudentReportCard, StudentReportHeader } from "./ProgressReporting";
 import { useReportTime } from "./reportTime";
 import { getQuizAttempt, getStudentQuiz, studentProgressPath } from "./progressService";
 import { useInstructorParams } from "../workspace/useInstructorParams";
@@ -33,7 +33,8 @@ function StudentQuizHistory({ classId, enrollmentId, quizId }) {
   const data = request.data;
   const columns = [
     { key: "submittedAt", title: text("Thời điểm nộp (UTC+7)"), layout: "primary", render: (attempt) => reportTime(attempt.submittedAt) },
-    { key: "score", title: text("Điểm / 100"), render: (attempt) => attempt.score },
+    { key: "score", title: text("Điểm", "Score"), render: (attempt) => <QuizScore
+      points={attempt.earnedPoints} maxPoints={attempt.maxPoints} /> },
     { key: "actions", title: text("Thao tác"), layout: "actions", render: (attempt) => {
       const next = new URLSearchParams(controls.params);
       next.set("attemptId", attempt.id);
@@ -85,7 +86,9 @@ function QuizAttemptReview({ path, attemptId }) {
       return <div className="panel overflow-hidden">
         <div className="space-y-2 p-5">
           <h2 className="font-bold">{text("Câu trả lời của lượt nộp")}</h2>
-          <p className="text-sm text-portal-muted">{reportTime(data.attempt.submittedAt)} · {text("Điểm đã lưu")} {data.attempt.score} / 100</p>
+          <p className="text-sm text-portal-muted">{reportTime(data.attempt.submittedAt)} · {text("Điểm", "Score")}{" "}
+            <QuizScore points={data.attempt.earnedPoints} maxPoints={data.attempt.maxPoints} />
+          </p>
           {data.hasUnknownAnswers && <p className="text-sm text-amber-800">{text("Dữ liệu của lượt nộp này chỉ cho phép đối chiếu những câu có đủ căn cứ.")}</p>}
           <label className="flex min-h-10 items-center gap-2 text-sm">
             <input type="checkbox" className="accent-portal-purple" checked={needsReview}
