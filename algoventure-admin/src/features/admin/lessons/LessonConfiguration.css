@@ -69,10 +69,9 @@
 .lesson-config-fields, .lesson-config-override-grid { display: grid; gap: 15px; }
 .lesson-config-fields > *, .lesson-config-override-grid > * { min-width: 0; }
 .lesson-config .field-label { margin-bottom: 6px; }
-.lesson-config-help { display: block; margin-top: 6px; color: var(--portal-muted); font-size: 12px; line-height: 1.5; }
 
 .lesson-config-default-limit { display: block; max-width: 250px; }
-.lesson-config .field[type="number"] { font-variant-numeric: tabular-nums; }
+.lesson-config-settings .field[aria-invalid="true"] { border-color: var(--portal-danger-ink); }
 
 .lesson-config-overrides {
   min-width: 0;
