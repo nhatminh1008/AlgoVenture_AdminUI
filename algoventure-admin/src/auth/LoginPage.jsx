@@ -68,13 +68,17 @@ export default function LoginPage() {
     clearLoginErrors();
     try {
       await login(identifier, password);
-    } catch (failure) { setError(failure.message); }
+    } catch (failure) {
+      setError(failure.status === 400 || failure.status === 401
+        ? "Tên đăng nhập hoặc mật khẩu không đúng."
+        : failure.message);
+    }
     finally { setIsSubmitting(false); }
   }
   return (
     <AuthLayout title={text("Đăng nhập")} heading={portalTitle}>
       <form onSubmit={submit} className="login-form" aria-labelledby="login-title" aria-busy={busy}>
-        <label><span className="field-label">{text("Email hoặc tên đăng nhập", "Email or username")}</span><div className="login-input-wrap"><Mail size={18} aria-hidden="true" /><input type="text" name="identifier" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={254} className="field" required value={identifier} onChange={(e) => setIdentifier(e.target.value)} /></div></label>
+        <label><span className="field-label">{text("Email hoặc tên đăng nhập", "Email or username")}</span><div className="login-input-wrap"><Mail size={18} aria-hidden="true" /><input type="text" name="identifier" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={254} className="field" required value={identifier} placeholder={text("Nhập email hoặc tên đăng nhập", "Enter your email or username")} onChange={(e) => setIdentifier(e.target.value)} /></div></label>
         <div><label htmlFor="password" className="field-label">{text("Mật khẩu")}</label><div className="login-input-wrap"><LockKeyhole size={18} aria-hidden="true" /><input id="password" type={showPassword ? "text" : "password"} name="password" autoComplete="current-password" className="field" required value={password} placeholder={text("Nhập mật khẩu")} onChange={(e) => setPassword(e.target.value)} /><button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? text("Ẩn mật khẩu") : text("Hiện mật khẩu")} aria-pressed={showPassword} aria-controls="password" className="login-password-toggle">{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></div>
         {(error || sessionNotice || googleFailure) && <p role="alert" className="login-error">{error || sessionNotice ? text(error || sessionNotice) : googleFailure}</p>}
         <button type="submit" disabled={busy} className="login-submit"><span>{isSubmitting ? text("Đang đăng nhập…") : text("Đăng nhập")}</span><ArrowRight size={18} aria-hidden="true" /></button>
@@ -84,7 +88,6 @@ export default function LoginPage() {
         </button>}
       </form>
       <div className="login-auth-links">
-        <Link className="login-link" to="/register">{text("Tạo tài khoản", "Create an account")}</Link>
         <Link className="login-link" to="/forgot-password">{text("Quên mật khẩu?", "Forgot password?")}</Link>
       </div>
     </AuthLayout>

@@ -1,45 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { UserRound } from "lucide-react";
 import { useText } from "../preferences/preferencesContext";
 import AuthLayout from "./AuthLayout";
-import { AuthField, EmailField, FormError, NewPasswordFields, OtpField, RequiredFieldsNote } from "./AuthFields";
+import { AuthField, FormError, NewPasswordFields, OtpField, RequiredFieldsNote } from "./AuthFields";
 import { useAuthForm, useFieldError, useSecondsRemaining } from "./authForms";
 import { passwordErrors, registrationProof, usernameError } from "./authValidation";
-import { resendRegistration, startRegistration, verifyRegistration } from "./authService";
-
-export function RegisterPage() {
-  const text = useText();
-  const navigate = useNavigate();
-  const [email, setEmail] = useState("");
-  const { run, busy, failure } = useAuthForm();
-  const fieldError = useFieldError(failure);
-
-  function submit(event) {
-    event.preventDefault();
-    run(async () => {
-      const challenge = await startRegistration(email);
-      navigate("/verify-email", { state: { challenge, issuedAt: Date.now() } });
-    });
-  }
-
-  return (
-    <AuthLayout title={text("Tạo tài khoản", "Create an account")} backToLogin>
-      <p className="login-description">{text(
-        "Tạo tài khoản Learner để chơi AlgoVenture. Nhập email để nhận mã hoặc liên kết xác thực, rồi điền họ tên và mật khẩu.",
-        "Create a Learner account to play AlgoVenture. Enter your email to receive a verification code or link, then provide your name and password.",
-      )}</p>
-      <form className="login-form" onSubmit={submit} aria-busy={busy}>
-        <RequiredFieldsNote />
-        <EmailField markRequired value={email} onChange={(event) => setEmail(event.target.value)} error={fieldError("email")} />
-        <FormError failure={failure} fields={["email"]} />
-        <button className="login-submit" disabled={busy}>
-          {busy ? text("Đang gửi…", "Sending…") : text("Gửi mã xác thực", "Send verification code")}
-        </button>
-      </form>
-    </AuthLayout>
-  );
-}
+import { resendRegistration, verifyRegistration } from "./authService";
 
 function captureLink(hash) {
   const proof = registrationProof(hash);
@@ -123,7 +90,7 @@ export function VerifyEmailPage() {
         "The verification link is invalid. Check your email or request a new code.",
       )}</p>}
       {!registrationId ? (
-        <Link className="login-link login-back" to="/register">{text("Yêu cầu mã xác thực", "Request a verification code")}</Link>
+        <p className="login-description">{text("Mở liên kết trong email xác thực hoặc yêu cầu mã mới trong game.", "Open the link in your verification email or request a new code in the game.")}</p>
       ) : (
         <>
           <p className="login-description" role="status">

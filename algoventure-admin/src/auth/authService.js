@@ -28,10 +28,6 @@ function post(path, body) {
   return api("/auth" + path, { method: "POST", body });
 }
 
-export function startRegistration(email) {
-  return post("/registrations", { email: email.trim() });
-}
-
 export function resendRegistration(id) {
   return post(`/registrations/${encodeURIComponent(id)}/resend`);
 }

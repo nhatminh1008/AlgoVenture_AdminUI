@@ -192,6 +192,7 @@ export const english = {
   "Tài khoản của bạn đã bị vô hiệu hóa, vui lòng liên hệ Instructor.": "Your account has been deactivated. Please contact your instructor.",
   "Tài khoản của bạn đã bị tạm khóa, vui lòng liên hệ Instructor.": "Your account has been suspended. Please contact your instructor.",
   "Mật khẩu không đúng.": "Incorrect password.",
+  "Tên đăng nhập hoặc mật khẩu không đúng.": "Incorrect username or password.",
   "Email chưa được đăng ký.": "This email address is unregistered.",
   "Email đã được sử dụng.": "This email address is already in use.",
   "Vui lòng đăng nhập.": "Please sign in.",
