@@ -311,10 +311,15 @@
   }
 }
 .challenge-editor-layout .field[aria-invalid="true"],
+.classroom-work-settings .field[aria-invalid="true"],
 .quiz-option .field[aria-invalid="true"] {
   border-color: var(--portal-danger-ink);
 }
 .challenge-editor-layout .field[aria-invalid="true"]:focus,
+.classroom-work-settings .field[aria-invalid="true"]:focus,
 .quiz-option .field[aria-invalid="true"]:focus {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--portal-danger-ink) 18%, transparent);
+}
+.classroom-deadline-error {
+  color: var(--portal-danger-ink);
 }

@@ -14,6 +14,7 @@ import StudentRecipientPicker from "../workspace/StudentRecipientPicker";
 import { eligibleStudentIds, selectedStudentIds } from "../workspace/studentRecipients";
 import { workSettings } from "../workspace/classroomWorkPolicy";
 import { pendingDelivery } from "./deliveryIntent";
+import { useChallengeDeadline } from "./useChallengeDeadline";
 
 import { startingOrderFieldErrors } from "../../../shared/curriculum/sortOrder.js";
 import ChallengeLessonConfig from "./ChallengeLessonConfig";
@@ -43,6 +44,7 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
   const [startingOrderErrors, setStartingOrderErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [assigning, setAssigning] = useState(false);
+  const deadline = useChallengeDeadline(form, assigning);
   const [selection, setSelection] = useState(null);
   const submitting = useRef(false);
   const savedTemplate = useRef(null);
@@ -92,7 +94,7 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
 
   async function save(event, deliver = false) {
     event.preventDefault();
-    if (readOnly || submitting.current || (deliver && (!classroom || classroom.archivedAt || !form.due || !selected.length))) return;
+    if (readOnly || submitting.current || (deliver && (!classroom || classroom.archivedAt || !selected.length || !deadline.validate()))) return;
     submitting.current = true;
     setIsSubmitting(true);
     try {
@@ -120,6 +122,7 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
           `Challenge set assigned to ${assignment.recipientCount} ${recipientLabel}.`),
       });
     } catch (failure) {
+      if (deliver && deadline.showServerError(failure.fields)) return;
       const orderErrors = startingOrderFieldErrors(failure.fields);
       if (Object.keys(orderErrors).length) {
         setStartingOrderErrors(orderErrors);
@@ -171,12 +174,12 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
             {classroom && !classroom.archivedAt && (
               <StudentRecipientPicker students={roster} eligible={eligible} selected={selected} onChange={setSelection} />
             )}
-            <ClassroomWorkSettings values={form} setValues={setForm} required />
+            <ClassroomWorkSettings values={form} setValues={setForm} required deadline={deadline} />
             <div className="instructor-action-bar">
               <button type="button" className="btn-secondary" onClick={() => setAssigning(false)}>
                 {text("Quay lại nội dung", "Back to challenge editor")}
               </button>
-              <button type="submit" className="btn-primary" disabled={!selected.length || !classroom || classroom.archivedAt}>
+              <button type="submit" className="btn-primary" disabled={!selected.length || !classroom || classroom.archivedAt || !deadline.canSubmit}>
                 <Send size={16} aria-hidden="true" />{isSubmitting ? text("Đang lưu…") : text("Xác nhận giao thử thách", "Assign challenge set")}
               </button>
             </div>

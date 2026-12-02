@@ -21,6 +21,7 @@ import { workSettings } from "../workspace/classroomWorkPolicy";
 import StudentRecipientPicker from "../workspace/StudentRecipientPicker";
 import { eligibleStudentIds, selectedStudentIds } from "../workspace/studentRecipients";
 import { startingOrderFieldErrors } from "../../../shared/curriculum/sortOrder";
+import { useChallengeDeadline } from "./useChallengeDeadline";
 
 export default function AssignChallengePage() {
   const { classId } = useParams();
@@ -52,6 +53,7 @@ function ChallengeDelivery({ classroomId }) {
   const matchingTemplates = assignmentTemplates.filter((item) => item.title.toLocaleLowerCase("vi").includes(search));
   const pagination = usePagination(matchingTemplates, search, controls);
   const showRecipients = Boolean(stepTemplate && selected);
+  const deadline = useChallengeDeadline(settings, showRecipients);
   const loadRecipients = useCallback(
     () => showRecipients ? getDeliveredRecipientIds(classroomId, stepTemplate) : null,
     [classroomId, showRecipients, stepTemplate],
@@ -92,7 +94,7 @@ function ChallengeDelivery({ classroomId }) {
 
   async function deliver(event) {
     event.preventDefault();
-    if (!user?.id || !selected || !classroom || classroom.archivedAt || !due || !selectedUserIds.length || submitting.current) return;
+    if (!user?.id || !selected || !classroom || classroom.archivedAt || !selectedUserIds.length || submitting.current || !deadline.validate()) return;
     const values = { assignmentTemplateId, due, ...workSettings(settings), recipientUserIds: [...selectedUserIds].sort() };
     setRecipientUserIds(selectedUserIds);
     submitting.current = true;
@@ -106,6 +108,7 @@ function ChallengeDelivery({ classroomId }) {
         + assignment.recipientCount + " " + text("sinh viên", assignment.recipientCount === 1 ? "student" : "students") + ".";
       finish({ message, levels: 2 });
     } catch (failure) {
+      if (deadline.showServerError(failure.fields)) return;
       setOrderErrors(startingOrderFieldErrors(failure.fields));
       toast(failure.message, true);
       if (failure.status === 400 || failure.status === 409)
@@ -155,10 +158,10 @@ function ChallengeDelivery({ classroomId }) {
               <StudentRecipientPicker students={roster} eligible={eligibleIds}
                 selected={selectedUserIds} onChange={setRecipientUserIds} />
             )}
-            <ClassroomWorkSettings values={settings} setValues={setSettings} required />
+            <ClassroomWorkSettings values={settings} setValues={setSettings} required deadline={deadline} />
             <div className="instructor-action-bar">
               <InstructorBackLink plain className="btn-secondary">{text("Hủy", "Cancel")}</InstructorBackLink>
-              <button className="btn-primary" type="submit" disabled={!selectedUserIds.length}>
+              <button className="btn-primary" type="submit" disabled={!selectedUserIds.length || !deadline.canSubmit}>
                 <Send size={16} aria-hidden="true" />{isSubmitting ? text("Đang lưu…") : text("Giao cho lớp")}
               </button>
             </div>

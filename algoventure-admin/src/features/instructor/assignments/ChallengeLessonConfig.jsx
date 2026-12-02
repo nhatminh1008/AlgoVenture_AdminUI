@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { useText } from "../../../preferences/preferencesContext";
 import { sortingLessons } from "../../../shared/curriculum/sortOrder.js";
-import { collectionOperations, collectionChallenges } from "../../../shared/curriculum/collectionLessons.js";
+import { collectionOperations } from "../../../shared/curriculum/collectionLessons.js";
 import { MIN_TIME_LIMIT_SECONDS, MAX_TIME_LIMIT_SECONDS, startingValues, timeLimitError } from "./challengeTemplate";
 
 const lessonsWithStartingValues = new Set([
@@ -62,7 +62,7 @@ export default function ChallengeLessonConfig({ id, name, config, sortPolicy, st
           <option value="descending">{text("Giảm dần (lớn đến nhỏ)", "Descending (large to small)")}</option>
         </select>
       </label>}
-      {hasStartingValues ? <label className="block"><span className="field-label">{text("Chuỗi số ban đầu")}</span><input className="field" value={Array.isArray(config.input) ? config.input.join(", ") : config.input ?? ""} placeholder="VD: 8, 3, 6, 2, 5"
+      {hasStartingValues && <label className="block"><span className="field-label">{text("Chuỗi số ban đầu")}</span><input className="field" value={Array.isArray(config.input) ? config.input.join(", ") : config.input ?? ""} placeholder="VD: 8, 3, 6, 2, 5"
         aria-invalid={inputError ? true : undefined}
         aria-describedby={inputError ? `${inputErrorId} ${inputHintId}` : inputHintId}
         onChange={(event) => {
@@ -76,10 +76,7 @@ export default function ChallengeLessonConfig({ id, name, config, sortPolicy, st
         {stack && <span className="mt-1 block text-xs text-slate-500">{id === "stack-push"
           ? text("Thẻ được đưa vào ngăn xếp theo thứ tự nhập.", "Cards are pushed in the order entered.")
           : text("Nhập từ đáy lên đỉnh. Số cuối cùng là đỉnh ngăn xếp.", "Enter values from bottom to top. The last value starts on top.")}</span>}
-      </label> : (collectionOperations.has(id) || collectionChallenges.has(id)) ? null : <p className="text-xs text-slate-500">{text(
-        "Cấu hình được lưu cùng bài giao và đang chờ tích hợp vào mục Bài được giao trong Unity.",
-        "Settings are saved with the assignment. Support in Unity’s assignment area is pending.",
-      )}</p>}
+      </label>}
     </>}
   </fieldset>;
 }
