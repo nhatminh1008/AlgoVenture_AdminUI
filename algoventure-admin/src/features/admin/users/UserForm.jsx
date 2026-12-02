@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { vietnamTimeZone } from "../../../shared/timeZone.js";
 import { Eye, EyeOff } from "lucide-react";
 import { useLocale, useText } from "../../../preferences/preferencesContext";
 import AdminDetailsDialog from "../AdminDetailsDialog";
@@ -16,7 +17,7 @@ export default function UserForm({ form, isOwnProfile, viewing, editableRoles, r
   const fieldsDisabled = viewing || (isOwnProfile && isSaving);
   const saveLabel = isOwnProfile ? text("Lưu hồ sơ") : viewing ? text("Lưu vai trò", "Save role") : text("Lưu tài khoản");
   const roleOptions = creating ? ["admin", "instructor", "learner"] : editableRoles;
-  const joined = form.joined && new Date(form.joined).toLocaleDateString(locale);
+  const joined = form.joined && new Date(form.joined).toLocaleDateString(locale, { timeZone: vietnamTimeZone });
 
   function handleSubmit(event) {
     event.preventDefault();

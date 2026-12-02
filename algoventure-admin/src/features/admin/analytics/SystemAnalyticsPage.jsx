@@ -1,4 +1,5 @@
 import { useLocale, useText } from "../../../preferences/preferencesContext";
+import { vietnamTimeZone } from "../../../shared/timeZone.js";
 import Pagination from "../../../shared/components/Pagination";
 import { usePagination } from "../../../shared/hooks/usePagination";
 import { useEffect, useRef } from "react";
@@ -61,7 +62,7 @@ export default function SystemAnalyticsPage() {
   const columns = [
     {
       key: "time", title: text("Thời điểm"), layout: "primary",
-      render: (row) => <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString(locale)}</time>,
+      render: (row) => <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString(locale, { timeZone: vietnamTimeZone })}</time>,
     },
     {
       key: "actor", title: text("Người thực hiện"),

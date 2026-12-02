@@ -1,4 +1,5 @@
 import { useLocale, useText } from "../../../preferences/preferencesContext";
+import { vietnamTimeZone } from "../../../shared/timeZone.js";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, BookOpen, ClipboardList, GraduationCap, Library, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithErrorToast";
@@ -38,7 +39,7 @@ export default function AdminDashboardPage() {
           </div></section>
         </div>
         <section className="panel dashboard-activity"><div className="dashboard-section-heading"><h2>{text("Hoạt động gần đây")}</h2><Link to="/admin/analytics">{text("Xem tất cả")}<ArrowUpRight size={14} /></Link></div>
-          {state.data.logs.length ? <div className="activity-list">{state.data.logs.slice(0, 4).map((row, i) => <div className="activity-row" key={i}><span className="activity-dot" /><div><strong>{text(actionLabel(row.action))}</strong><small>{row.actor}</small></div><time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString(locale)}</time></div>)}</div> : <p className="dashboard-empty">{text("Chưa có hoạt động.")}</p>}
+          {state.data.logs.length ? <div className="activity-list">{state.data.logs.slice(0, 4).map((row, i) => <div className="activity-row" key={i}><span className="activity-dot" /><div><strong>{text(actionLabel(row.action))}</strong><small>{row.actor}</small></div><time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString(locale, { timeZone: vietnamTimeZone })}</time></div>)}</div> : <p className="dashboard-empty">{text("Chưa có hoạt động.")}</p>}
         </section>
       </>}
     </div>

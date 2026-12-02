@@ -1,6 +1,7 @@
 import { useLocale } from "../../../preferences/preferencesContext";
+import { vietnamTimeZone } from "../../../shared/timeZone.js";
 
-const options = { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" };
+const options = { dateStyle: "short", timeStyle: "short", timeZone: vietnamTimeZone };
 const formats = {
   "vi-VN": new Intl.DateTimeFormat("vi-VN", options),
   "en-US": new Intl.DateTimeFormat("en-US", options),
