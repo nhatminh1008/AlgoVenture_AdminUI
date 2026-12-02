@@ -1,7 +1,7 @@
 import { useText } from "../../preferences/preferencesContext";
 const pageCopy = {
-  "User Management": ["Quản lý tài khoản", "Tạo tài khoản, xem hồ sơ và khóa quyền đăng nhập."],
-  "Classroom Management": ["Quản lý lớp học", "Xem lớp học và quản lý trạng thái khóa."],
+  "User Management": ["Quản lý tài khoản", "Tạo tài khoản, xem hồ sơ và vô hiệu hóa quyền đăng nhập."],
+  "Classroom Management": ["Quản lý lớp học", "Xem lịch sử, lưu trữ và khôi phục lớp học."],
   "Content & Levels": ["Thư viện bài học"],
   "System Analytics": ["Phân tích hệ thống", "Theo dõi cơ cấu người dùng và các hoạt động quản trị gần đây."],
   "Feature Toggles": ["Quản lý tính năng", "Chủ động bật hoặc tắt các tính năng của nền tảng."],

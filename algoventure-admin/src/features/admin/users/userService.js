@@ -17,6 +17,7 @@ export function createUser(user) {
     method: "POST",
     body: {
       email: user.email.trim(),
+      username: user.username?.trim() || undefined,
       name: user.name.trim(),
       password: user.password,
       role: user.role,

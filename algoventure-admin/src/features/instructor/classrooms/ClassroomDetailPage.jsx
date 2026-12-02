@@ -12,6 +12,7 @@ import { useClassrooms } from "../workspace/useClassrooms";
 import { getLevel } from "../../../shared/curriculum/curriculumCatalog";
 import AssignmentDeliveryTable from "../assignments/AssignmentDeliveryTable";
 import ClassNavigation from "./ClassNavigation";
+import ClassroomArchivedNotice from "./ClassroomArchivedNotice";
 import ClassQuizzes from "../quizzes/ClassQuizzes";
 import { StudentSearch } from "../reports/StudentProgressLinks";
 import { filterStudents } from "../reports/filterStudents";
@@ -68,6 +69,7 @@ export default function ClassroomDetailPage() {
           <div className="instructor-invite"><span>{text("Mã tham gia")}</span><strong>{classroom.inviteCode}</strong></div>
         )}
       </div>
+      {classroom.archivedAt && <ClassroomArchivedNotice />}
       {classroom.description && <p className="mb-5 wrap-anywhere whitespace-pre-wrap text-sm text-slate-600">{classroom.description}</p>}
       <ClassNavigation classId={classId} active={tab} />
       <section id="class-panel">

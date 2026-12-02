@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { vietnamTimeZone } from "../../../shared/timeZone.js";
 import { Eye, EyeOff } from "lucide-react";
 import { useLocale, useText } from "../../../preferences/preferencesContext";
+import ReadOnlyIdentity from "../../../shared/components/ReadOnlyIdentity";
 import AdminDetailsDialog from "../AdminDetailsDialog";
 import { roleLabels, statusLabels } from "../recordLabels.js";
 
@@ -75,15 +76,16 @@ export default function UserForm({ form, isOwnProfile, viewing, editableRoles, r
             value={form.email}
             onChange={(e) => onFieldChange("email", e.target.value)}
           />
-        </label> : <div>
-          <span className="field-label">{text("Email")}</span>
-          <p className="field admin-field-value">{form.email}</p>
-          {isOwnProfile && (
-            <p className="mt-1 text-sm text-slate-600">
-              {text("Email chỉ để xem.", "Email is read-only.")}
-            </p>
-          )}
-        </div>}
+        </label> : <ReadOnlyIdentity label={text("Email")} value={form.email} />}
+        {creating ? <label>
+          <span className="field-label">{text("Tên đăng nhập (không bắt buộc)", "Username (optional)")}</span>
+          <input className="field" autoComplete="off" minLength={3} maxLength={30}
+            pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{2,29}" value={form.username ?? ""}
+            onChange={(event) => onFieldChange("username", event.target.value)}
+            aria-describedby="create-username-note" />
+          <small id="create-username-note">{text("3–30 ký tự: chữ, số, dấu chấm, gạch dưới hoặc gạch ngang.",
+            "3–30 characters: letters, numbers, dots, underscores or hyphens.")}</small>
+        </label> : <ReadOnlyIdentity label={text("Tên đăng nhập", "Username")} value={form.username} />}
         {creating && (
           <div>
             <label htmlFor={passwordId} className="field-label">
@@ -140,21 +142,6 @@ export default function UserForm({ form, isOwnProfile, viewing, editableRoles, r
         {viewing && (
           <div className="text-slate-600"><span className="field-label">{text("Trạng thái")}</span>{text(statusLabels[form.status])}</div>
         )}
-        {creating && form.role === "admin" && (
-            <label>
-              <span className="field-label">{text("Trạng thái")}<span aria-hidden="true"> *</span></span>
-              <select
-                className="field"
-                required
-                value={form.status}
-                onChange={(e) => onFieldChange("status", e.target.value)}
-              >
-                {["Active", "Suspended"].map((v) => (
-                  <option key={v} value={v}>{text(statusLabels[v])}</option>
-                ))}
-              </select>
-            </label>
-        )}
       </div>
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-semibold text-slate-700">{text("Thông tin bổ sung (không bắt buộc)")}</legend>
@@ -205,6 +192,7 @@ export default function UserForm({ form, isOwnProfile, viewing, editableRoles, r
     const accountDetails = [
       [text("Họ tên"), form.name.trim()],
       [text("Email"), form.email.trim()],
+      [text("Tên đăng nhập", "Username"), form.username?.trim()],
       [text("Vai trò"), text(roleLabels[form.role])],
       [text("Mật khẩu"), form.password && <ConfirmationPassword key="password" password={form.password} isSaving={isSaving} />],
     ];

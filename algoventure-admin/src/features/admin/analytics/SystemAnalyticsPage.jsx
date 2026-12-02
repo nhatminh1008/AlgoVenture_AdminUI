@@ -12,7 +12,7 @@ import { saveBlob } from "../../../api/apiClient";
 import { actionLabel, roleLabels } from "../recordLabels.js";
 import { getAdminAnalytics } from "./adminAnalyticsService";
 const fieldLabels = {
-  name: "Họ tên", email: "Email", role: "Vai trò", status: "Trạng thái",
+  name: "Họ tên", email: "Email", username: "Tên đăng nhập", role: "Vai trò", status: "Trạng thái",
   dateOfBirth: "Ngày sinh", phone: "Số điện thoại", address: "Địa chỉ",
 };
 
@@ -23,7 +23,7 @@ const outcomeLabels = {
 
 function AuditAction({ row, text }) {
   const { action, previousRole, requestedRole, source, outcome } = row;
-  if (action !== "user.role_change" || !outcome) return text(actionLabel(action));
+  if (action !== "user.role_change" || !outcome) return actionLabel(action, text);
 
   const outcomeLabel = outcomeLabels[outcome];
   const details = [

@@ -2,11 +2,12 @@ import { useActionToast } from "../../../shared/components/useActionToast";
 import { useText } from "../../../preferences/preferencesContext";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { changeUserRole, createUser, deactivateUser, listUsers, saveMyProfile, setUserLocked } from "./userService";
+import { changeUserRole, createUser, deactivateUser, listUsers, saveMyProfile } from "./userService";
 import { useAuth } from "../../../auth/useAuth";
 import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithErrorToast";
 import { ApiFeedback } from "../../../shared/components/ApiFeedback";
 import { AdminPageHeader } from "../AdminPageHeader";
+import AdminConfirmDialog from "../AdminConfirmDialog";
 import UserForm from "./UserForm";
 import UserList from "./UserList";
 
@@ -14,6 +15,7 @@ const EDITABLE_ROLES = ["instructor", "learner"];
 
 const INITIAL_USER_FORM = {
   email: "",
+  username: "",
   name: "",
   password: "",
   role: "instructor",
@@ -28,6 +30,7 @@ export default function UserManagementPage() {
   const [role, setRole] = useState("all");
   const [form, setForm] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [deactivation, setDeactivation] = useState(null);
   const isOwnProfile = form?.id === user.id;
   const viewing = !!form?.id && !isOwnProfile;
   const savedAccount = viewing ? state.data.find((account) => account.id === form.id) : null;
@@ -59,31 +62,13 @@ export default function UserManagementPage() {
       setIsSaving(false);
     }
   }
-  async function changeLock(account, locked) {
-    if (isSaving || !window.confirm(text(
-      locked ? `Khóa tài khoản “${account.email}”? Người dùng sẽ bị đăng xuất.` : `Mở khóa tài khoản “${account.email}”?`,
-      locked ? `Lock “${account.email}”? The user will be signed out.` : `Unlock “${account.email}”?`,
-    ))) return;
-    setIsSaving(true);
-    try {
-      await setUserLocked(account, locked);
-      await state.refresh();
-      toast(locked ? text("Đã khóa tài khoản.", "Account locked.") : text("Đã mở khóa tài khoản.", "Account unlocked."));
-    } catch (failure) {
-      toast(failure.message, true);
-    } finally {
-      setIsSaving(false);
-    }
-  }
-
-  async function deactivate(account) {
-    if (isSaving || !window.confirm(text(
-      `Vô hiệu hóa tài khoản “${account.email}”? Người dùng sẽ bị đăng xuất và không thể đăng nhập. Dữ liệu và lịch sử học tập được giữ lại. Tài khoản này không thể mở bằng nút Mở khóa.`,
-      `Deactivate “${account.email}”? The user will be signed out and unable to sign in. Learning data and history are retained. This account cannot be restored with Unlock.`,
-    ))) return;
+  async function deactivate() {
+    if (isSaving || !deactivation) return;
+    const account = deactivation;
     setIsSaving(true);
     try {
       await deactivateUser(account.id);
+      setDeactivation(null);
       await state.refresh();
       toast(text("Đã vô hiệu hóa tài khoản. Dữ liệu và lịch sử học tập được giữ lại.",
         "Account deactivated. Learning data and history are retained."));
@@ -126,6 +111,13 @@ export default function UserManagementPage() {
           }}
         />
       )}
+      {deactivation && <AdminConfirmDialog title={text("Vô hiệu hóa tài khoản", "Deactivate account")}
+        confirmLabel={text("Vô hiệu hóa", "Deactivate")} busy={isSaving} onConfirm={deactivate}
+        onClose={() => { if (!isSaving) setDeactivation(null); }}>
+        <p className="font-semibold break-all">{deactivation.name} · {deactivation.email}</p>
+        <p>{text("Người dùng sẽ bị đăng xuất và không thể đăng nhập. Dữ liệu, điểm và lịch sử học tập được giữ nguyên.",
+          "The user will be signed out and unable to sign in. Learning data, scores and history will be retained.")}</p>
+      </AdminConfirmDialog>}
       <UserList
         rows={rows}
         currentUserId={user.id}
@@ -134,8 +126,7 @@ export default function UserManagementPage() {
         onQueryChange={setQuery}
         onRoleChange={setRole}
         isSaving={isSaving}
-        onLock={changeLock}
-        onDeactivate={deactivate}
+        onDeactivate={setDeactivation}
         onOpen={(account) => {
           setForm({ ...account });
         }}

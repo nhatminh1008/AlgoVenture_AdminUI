@@ -1,5 +1,5 @@
 import { useText } from "../../../preferences/preferencesContext";
-import { Ban, Eye, Lock, LockOpen, Pencil } from "lucide-react";
+import { Ban, Eye, Pencil } from "lucide-react";
 import Pagination from "../../../shared/components/Pagination";
 import { usePagination } from "../../../shared/hooks/usePagination";
 import RecordTable from "../../../shared/components/RecordTable";
@@ -7,16 +7,17 @@ import RecordBadge from "../RecordBadge";
 import { roleLabels, statusLabels } from "../recordLabels.js";
 
 const accountStatusDescriptions = {
-  Active: "Có thể đăng nhập.",
-  Suspended: "Tạm thời bị chặn đăng nhập.",
-  Deactive: "Đã vô hiệu hóa, lịch sử tài khoản vẫn được lưu. Không thể mở bằng nút Mở khóa.",
+  Active: ["Có thể đăng nhập.", "Can sign in."],
+  Suspended: ["Tạm thời bị chặn đăng nhập (trạng thái cũ).", "Sign-in blocked (legacy status)."],
+  Deactive: ["Đã vô hiệu hóa, lịch sử tài khoản vẫn được lưu.", "Deactivated; account history is retained."],
 };
 
-export default function UserList({ rows, currentUserId, query, role, onQueryChange, onRoleChange, isSaving, onOpen, onLock, onDeactivate }) {
+export default function UserList({ rows, currentUserId, query, role, onQueryChange, onRoleChange, isSaving, onOpen, onDeactivate }) {
   const text = useText();
   const pagination = usePagination(rows, query + role);
   const columns = [
     { key: "name", title: text("Họ tên"), layout: "primary", render: (user) => user.name },
+    { key: "username", title: text("Tên đăng nhập", "Username"), render: (user) => user.username || "—" },
     { key: "email", title: text("Email"), layout: "secondary", render: (user) => user.email },
     { key: "role", title: text("Vai trò"), render: (user) => <RecordBadge value={user.role} role /> },
     { key: "status", title: text("Trạng thái"), render: (user) => <RecordBadge value={user.status} /> },
@@ -30,22 +31,10 @@ export default function UserList({ rows, currentUserId, query, role, onQueryChan
               ? text("Sửa hồ sơ của tôi")
               : user.role === "admin" ? text("Xem tài khoản", "View account") : text("Xem và phân quyền", "View account and role")}
           </button>
-          {user.id !== currentUserId && user.status === "Active" && (
-            <button type="button" className="btn-row-action btn-row-action-danger"
-              onClick={() => onLock(user, true)} disabled={isSaving}>
-              <Lock aria-hidden="true" />{text("Khóa", "Lock")}
-            </button>
-          )}
           {user.id !== currentUserId && ["Active", "Suspended"].includes(user.status) && (
             <button type="button" className="btn-row-action btn-row-action-danger"
               onClick={() => onDeactivate(user)} disabled={isSaving}>
               <Ban aria-hidden="true" />{text("Vô hiệu hóa", "Deactivate")}
-            </button>
-          )}
-          {user.id !== currentUserId && user.status === "Suspended" && (
-            <button type="button" className="btn-row-action"
-              onClick={() => onLock(user, false)} disabled={isSaving}>
-              <LockOpen aria-hidden="true" />{text("Mở khóa", "Unlock")}
             </button>
           )}
         </div>
@@ -80,7 +69,7 @@ export default function UserList({ rows, currentUserId, query, role, onQueryChan
           {Object.entries(accountStatusDescriptions).map(([value, description]) => (
             <div key={value}>
               <dt className="font-semibold">{text(statusLabels[value])}</dt>
-              <dd>{text(description)}</dd>
+              <dd>{text(...description)}</dd>
             </div>
           ))}
         </dl>

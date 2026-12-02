@@ -1,3 +1,4 @@
+import ClassroomArchivedNotice from "./ClassroomArchivedNotice";
 import { useActionToast } from "../../../shared/components/useActionToast";
 import { useText } from "../../../preferences/preferencesContext";
 import { useState } from "react";
@@ -31,7 +32,8 @@ export default function ClassroomFormPage() {
   if (existing?.archivedAt)
     return (
       <div className="panel p-8">
-        <h1 className="text-xl font-bold">{text("Lớp học đã lưu trữ")}</h1>
+        <h1 className="text-xl font-bold">{existing.name}</h1>
+        <ClassroomArchivedNotice />
         <InstructorBackLink />
       </div>
     );

@@ -5,6 +5,7 @@ import { usePagination } from "../../../shared/hooks/usePagination";
 import { useState } from "react";
 import { Lock, LockOpen, Users } from "lucide-react";
 import { listClassrooms, setClassroomLocked } from "./adminClassroomService";
+import AdminConfirmDialog from "../AdminConfirmDialog";
 import ClassroomDetailsPanel from "./ClassroomDetailsPanel";
 import { listUsers } from "../users/userService";
 import { AdminPageHeader } from "../AdminPageHeader";
@@ -20,21 +21,20 @@ export default function AdminClassroomsPage() {
   const users = useApiDataWithErrorToast(listUsers, []);
   const [selectedClassId, setSelectedClassId] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmation, setConfirmation] = useState(null);
   const usersById = new Map(users.data.map((user) => [user.id, user]));
   const selected = classes.data.find(({ id }) => id === selectedClassId);
 
-  async function changeLock(classroom) {
+  async function changeLock() {
+    if (isSubmitting || !confirmation) return;
+    const classroom = confirmation;
     const locked = !classroom.archivedAt;
-    const confirmation = locked
-      ? text(`Khóa lớp “${classroom.name}”? Học viên sẽ không thể tham gia lớp, mở bài được giao hoặc nộp bài mới.`,
-          `Lock “${classroom.name}”? Learners will be unable to join, open assigned work, or submit new work.`)
-      : text(`Mở khóa lớp “${classroom.name}”?`, `Unlock “${classroom.name}”?`);
-    if (isSubmitting || !window.confirm(confirmation)) return;
     setIsSubmitting(true);
     try {
       const updated = await setClassroomLocked(classroom.id, locked);
+      setConfirmation(null);
       classes.setData((rows) => rows.map((row) => row.id === updated.id ? updated : row));
-      toast(locked ? text("Đã khóa lớp học.", "Classroom locked.") : text("Đã mở khóa lớp học.", "Classroom unlocked."));
+      toast(locked ? text("Đã lưu trữ lớp học.", "Classroom archived.") : text("Đã khôi phục lớp học.", "Classroom restored."));
     } catch (failure) {
       toast(failure.message, true);
     } finally {
@@ -48,7 +48,7 @@ export default function AdminClassroomsPage() {
       key: "name", title: text("Lớp học"), layout: "primary",
       render: (classroom) => <>
         {classroom.name}
-        {classroom.archivedAt && <small className="block text-slate-500">{text("Đã khóa", "Locked")}</small>}
+        {classroom.archivedAt && <small className="block text-slate-500">{text("Đã lưu trữ", "Archived")}</small>}
       </>,
     },
     { key: "level", title: text("Cấp độ"), render: (classroom) => text(getLevel(classroom.level)?.label ?? classroom.level) },
@@ -65,10 +65,10 @@ export default function AdminClassroomsPage() {
           </button>
           <button type="button"
             className={classroom.archivedAt ? "btn-row-action" : "btn-row-action btn-row-action-danger"}
-            disabled={isSubmitting} onClick={() => changeLock(classroom)}>
+            disabled={isSubmitting} onClick={() => setConfirmation(classroom)}>
             {classroom.archivedAt
-              ? <><LockOpen aria-hidden="true" />{text("Mở khóa", "Unlock")}</>
-              : <><Lock aria-hidden="true" />{text("Khóa", "Lock")}</>}
+              ? <><LockOpen aria-hidden="true" />{text("Khôi phục", "Restore")}</>
+              : <><Lock aria-hidden="true" />{text("Lưu trữ", "Archive")}</>}
           </button>
         </div>
       ),
@@ -86,6 +86,17 @@ export default function AdminClassroomsPage() {
           <Pagination pagination={pagination} />
         </div>
       )}
+      {confirmation && <AdminConfirmDialog
+        title={confirmation.archivedAt ? text("Khôi phục lớp học", "Restore classroom") : text("Lưu trữ lớp học", "Archive classroom")}
+        confirmLabel={confirmation.archivedAt ? text("Khôi phục", "Restore") : text("Lưu trữ", "Archive")}
+        busy={isSubmitting} onConfirm={changeLock} onClose={() => { if (!isSubmitting) setConfirmation(null); }}>
+        <p className="font-semibold">{confirmation.name}</p>
+        <p>{confirmation.archivedAt
+          ? text("Lớp sẽ hoạt động trở lại. Thành viên và lịch sử cũ được giữ nguyên; các hạn nộp và trạng thái bài giao vẫn áp dụng.",
+            "The classroom will become active again. Members and history are retained; assignment statuses and deadlines still apply.")
+          : text("Lớp chuyển sang chỉ xem: không thể tham gia, bắt đầu hoặc nộp bài mới. Thành viên, điểm và lịch sử vẫn được giữ nguyên.",
+            "The classroom becomes read-only: joining, starting or submitting new work is blocked. Members, scores and history are retained.")}</p>
+      </AdminConfirmDialog>}
       {selected && <ClassroomDetailsPanel key={selected.id} classroom={selected}
         onClose={() => setSelectedClassId(null)} />}
     </div>

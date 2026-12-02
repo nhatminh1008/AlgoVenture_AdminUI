@@ -6,6 +6,7 @@ import { collectionOperations } from "../../../shared/curriculum/collectionLesso
 import { useState } from "react";
 import { Clock3, RotateCcw, Save, SlidersHorizontal } from "lucide-react";
 import { updateLesson } from "./lessonService";
+import { lessonNameError } from "./lessonValidation.js";
 import LessonScoringRules from "./LessonScoringRules";
 
 const timeLimitFields = {
@@ -26,6 +27,8 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
   const toast = useActionToast();
   const [form, setForm] = useState(() => structuredClone(lesson));
   const [isSaving, setIsSaving] = useState(false);
+  const [nameTouched, setNameTouched] = useState(false);
+  const nameError = nameTouched ? lessonNameError(form.name, text) : "";
   const [timeLimitErrors, setTimeLimitErrors] = useState({});
   const required = lesson.requiredPrerequisites ?? [];
   const hasTimeOverrides = lesson.hasDifficultyTimeLimits ?? lesson.hasDifficultyPresets;
@@ -45,6 +48,8 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
   async function save(e) {
     e.preventDefault();
     if (isSaving) return;
+    setNameTouched(true);
+    if (lessonNameError(form.name, text)) return;
     setIsSaving(true);
     try {
       const { name, difficulty, status } = form;
@@ -52,7 +57,7 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
       const submittedOverrides = Object.fromEntries(Object.entries(timeLimitsByDifficulty ?? {})
         .map(([key, value]) => [key, timeLimitValue(value)]));
       const rows = await updateLesson(lesson.id, {
-        name, difficulty, status,
+        name: name.trim(), difficulty, status,
         config: { sortOrder, timeLimit: timeLimitValue(timeLimit), timeLimitsByDifficulty: submittedOverrides, hintsAllowed,
           prerequisites: prerequisites.filter((id) => !required.includes(id)) },
       });
@@ -82,16 +87,26 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
           <div className="lesson-config-fields">
             <label>
               <span className="field-label">{text("Tên hiển thị")}</span>
-              <input className="field" required maxLength={100} value={form.name}
+              <input id="lesson-display-name" className="field" required maxLength={100} value={form.name}
+                aria-invalid={Boolean(nameError)} aria-describedby={nameError ? "lesson-name-help lesson-name-error" : "lesson-name-help"}
+                onBlur={() => setNameTouched(true)}
+                onInvalid={(event) => { event.preventDefault(); setNameTouched(true); event.currentTarget.focus(); }}
                 onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <span id="lesson-name-help" className="lesson-config-help">{text(
+                "Thông tin bắt buộc · tối đa 100 ký tự.", "Required · up to 100 characters.")}</span>
+              {nameError && <p id="lesson-name-error" role="alert" className="text-sm text-red-600">{nameError}</p>}
             </label>
             <label>
               <span className="field-label">{text("Trạng thái")}</span>
-              <select className="field" value={form.status}
+              <select className="field" value={form.status} aria-describedby="lesson-status-note"
                 onChange={(e) => setForm({ ...form, status: e.target.value })}>
                 <option value="Publish">{text("Đã công bố", "Published")}</option>
                 <option value="Unpublished">{text("Chưa công bố", "Unpublished")}</option>
               </select>
+              <span id="lesson-status-note" className="lesson-config-help">{text(
+                "Chưa công bố sẽ khóa bài và giữ tiến độ.",
+                "Unpublishing locks the lesson and keeps progress.",
+              )}</span>
             </label>
             {(lesson.hasSortOrder ?? sortingLessons.has(lesson.id)) && <label>
               <span className="field-label">{text("Chiều sắp xếp", "Sort order")}</span>
@@ -106,6 +121,19 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
               <span className="field-label">{text("Độ khó")}</span>
               <p className="lesson-config-fixed">{text("Một mức · Dễ", "Single level · Easy")}</p>
             </div>}
+            {lesson.hasDifficultyPresets && !collectionOperations.has(lesson.id) && <label>
+              <span className="field-label">{text("Độ khó mở sẵn", "Initially unlocked difficulty")}</span>
+              <select className="field" value={form.difficulty} aria-describedby="lesson-difficulty-note"
+                onChange={(e) => setForm({ ...form, difficulty: e.target.value })}>
+                {["Easy", "Medium", "Hard"].map((v) => (
+                  <option key={v} value={v}>{text(difficultyLabels[v], v)}</option>
+                ))}
+              </select>
+              <span id="lesson-difficulty-note" className="lesson-config-help">{text(
+                "Easy mở Easy; Medium mở Easy và Medium; Hard mở cả ba. Các mức còn lại mở theo tiến độ thực.",
+                "Easy opens Easy; Medium opens Easy and Medium; Hard opens all three. Other levels unlock through recorded progress.",
+              )}</span>
+            </label>}
           </div>
           {lesson.hasHints && <label className="lesson-config-check admin-check-option">
             <input type="checkbox" checked={form.config.hintsAllowed}
@@ -165,6 +193,7 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
         <div className="lesson-config-actions">
           <button type="button" className="btn-secondary" onClick={() => {
             setForm(structuredClone(lesson));
+            setNameTouched(false);
             setTimeLimitErrors({});
           }}>
             <RotateCcw size={16} aria-hidden="true" />{text("Hoàn tác")}
