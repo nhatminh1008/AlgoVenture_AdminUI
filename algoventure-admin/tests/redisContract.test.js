@@ -35,14 +35,14 @@ test("committed Portal settings invalidate the Game Redis view immediately", {
     const warmed = await fetch("/api/game/settings");
     assert.equal(warmed.status, 200);
     await warmed.json();
-    const platformName = "Redis Portal QA " + Date.now();
-    await updatePlatformSettings({ ...original, platformName });
+    const queueName = "Redis Queue QA " + Date.now();
+    await updatePlatformSettings({topicNames: {...original.topicNames, queue: queueName}});
     const fresh = await fetch("/api/game/settings");
     assert.equal(fresh.status, 200);
-    assert.equal((await fresh.json()).platformName, platformName);
+    assert.equal((await fresh.json()).topicNames.queue, queueName);
   } finally {
     try {
-      if (original) await updatePlatformSettings(original);
+      if (original) await updatePlatformSettings({topicNames: original.topicNames});
       await logout();
     } finally {
       globalThis.fetch = nativeFetch;

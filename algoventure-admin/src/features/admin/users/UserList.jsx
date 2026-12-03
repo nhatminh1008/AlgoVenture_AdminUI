@@ -1,5 +1,5 @@
 import { useText } from "../../../preferences/preferencesContext";
-import { Ban, Eye, Pencil } from "lucide-react";
+import { Ban, Eye, Pencil, UserCheck } from "lucide-react";
 import Pagination from "../../../shared/components/Pagination";
 import { usePagination } from "../../../shared/hooks/usePagination";
 import RecordTable from "../../../shared/components/RecordTable";
@@ -12,7 +12,7 @@ const accountStatusDescriptions = {
   Deactive: ["Đã vô hiệu hóa, lịch sử tài khoản vẫn được lưu.", "Deactivated; account history is retained."],
 };
 
-export default function UserList({ rows, currentUserId, query, role, onQueryChange, onRoleChange, isSaving, onOpen, onDeactivate }) {
+export default function UserList({ rows, currentUserId, query, role, onQueryChange, onRoleChange, isSaving, onOpen, onDeactivate, onReactivate }) {
   const text = useText();
   const pagination = usePagination(rows, query + role);
   const columns = [
@@ -35,6 +35,11 @@ export default function UserList({ rows, currentUserId, query, role, onQueryChan
             <button type="button" className="btn-row-action btn-row-action-danger"
               onClick={() => onDeactivate(user)} disabled={isSaving}>
               <Ban aria-hidden="true" />{text("Vô hiệu hóa", "Deactivate")}
+            </button>
+          )}
+          {user.id !== currentUserId && user.status === "Deactive" && (
+            <button type="button" className="btn-row-action" onClick={() => onReactivate(user)} disabled={isSaving}>
+              <UserCheck aria-hidden="true" />{text("Kích hoạt lại", "Reactivate")}
             </button>
           )}
         </div>

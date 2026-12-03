@@ -2,7 +2,7 @@ import { useActionToast } from "../../../shared/components/useActionToast";
 import { useText } from "../../../preferences/preferencesContext";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { changeUserRole, createUser, deactivateUser, listUsers, saveMyProfile } from "./userService";
+import { changeUserRole, createUser, deactivateUser, reactivateUser, listUsers, saveMyProfile } from "./userService";
 import { useAuth } from "../../../auth/useAuth";
 import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithErrorToast";
 import { ApiFeedback } from "../../../shared/components/ApiFeedback";
@@ -30,7 +30,7 @@ export default function UserManagementPage() {
   const [role, setRole] = useState("all");
   const [form, setForm] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [deactivation, setDeactivation] = useState(null);
+  const [accessChange, setAccessChange] = useState(null);
   const isOwnProfile = form?.id === user.id;
   const viewing = !!form?.id && !isOwnProfile;
   const savedAccount = viewing ? state.data.find((account) => account.id === form.id) : null;
@@ -62,21 +62,21 @@ export default function UserManagementPage() {
       setIsSaving(false);
     }
   }
-  async function deactivate() {
-    if (isSaving || !deactivation) return;
-    const account = deactivation;
+  async function changeAccess() {
+    if (isSaving || !accessChange) return;
+    const { account, reactivate } = accessChange;
     setIsSaving(true);
     try {
-      await deactivateUser(account.id);
-      setDeactivation(null);
+      await (reactivate ? reactivateUser(account.id) : deactivateUser(account.id));
+      setAccessChange(null);
       await state.refresh();
-      toast(text("Đã vô hiệu hóa tài khoản. Dữ liệu và lịch sử học tập được giữ lại.",
-        "Account deactivated. Learning data and history are retained."));
-    } catch (failure) {
-      toast(failure.message, true);
-    } finally {
-      setIsSaving(false);
-    }
+      toast(reactivate
+        ? text("Đã kích hoạt lại tài khoản. Người dùng có thể đăng nhập bằng mật khẩu hiện tại; dữ liệu được giữ nguyên.",
+          "Account reactivated. The user can sign in with their existing password; all saved data is retained.")
+        : text("Đã vô hiệu hóa tài khoản. Dữ liệu và lịch sử học tập được giữ lại.",
+          "Account deactivated. Learning data and history are retained."));
+    } catch (failure) { toast(failure.message, true); }
+    finally { setIsSaving(false); }
   }
 
   const field = (name, value) =>
@@ -111,12 +111,16 @@ export default function UserManagementPage() {
           }}
         />
       )}
-      {deactivation && <AdminConfirmDialog title={text("Vô hiệu hóa tài khoản", "Deactivate account")}
-        confirmLabel={text("Vô hiệu hóa", "Deactivate")} busy={isSaving} onConfirm={deactivate}
-        onClose={() => { if (!isSaving) setDeactivation(null); }}>
-        <p className="font-semibold break-all">{deactivation.name} · {deactivation.email}</p>
-        <p>{text("Người dùng sẽ bị đăng xuất và không thể đăng nhập. Dữ liệu, điểm và lịch sử học tập được giữ nguyên.",
-          "The user will be signed out and unable to sign in. Learning data, scores and history will be retained.")}</p>
+      {accessChange && <AdminConfirmDialog
+        title={accessChange.reactivate ? text("Kích hoạt lại tài khoản", "Reactivate account") : text("Vô hiệu hóa tài khoản", "Deactivate account")}
+        confirmLabel={accessChange.reactivate ? text("Kích hoạt lại", "Reactivate") : text("Vô hiệu hóa", "Deactivate")}
+        busy={isSaving} onConfirm={changeAccess} onClose={() => { if (!isSaving) setAccessChange(null); }}>
+        <p className="font-semibold break-all">{accessChange.account.name} · {accessChange.account.email}</p>
+        <p>{accessChange.reactivate
+          ? text("Người dùng có thể đăng nhập lại bằng mật khẩu hiện tại. Email, tên đăng nhập, vai trò, điểm, tiến độ và thành tựu được giữ nguyên.",
+            "The user can sign in again with their existing password. Email, username, role, scores, progress and achievements are retained.")
+          : text("Người dùng sẽ bị đăng xuất và không thể đăng nhập. Hệ thống gửi email thông báo sau khi vô hiệu hóa thành công; dữ liệu, điểm và lịch sử học tập được giữ nguyên.",
+            "The user will be signed out and unable to sign in. An email notification is sent after successful deactivation; saved data, scores and learning history are retained.")}</p>
       </AdminConfirmDialog>}
       <UserList
         rows={rows}
@@ -126,7 +130,8 @@ export default function UserManagementPage() {
         onQueryChange={setQuery}
         onRoleChange={setRole}
         isSaving={isSaving}
-        onDeactivate={setDeactivation}
+        onDeactivate={(account) => setAccessChange({ account, reactivate: false })}
+        onReactivate={(account) => setAccessChange({ account, reactivate: true })}
         onOpen={(account) => {
           setForm({ ...account });
         }}

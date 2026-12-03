@@ -6,7 +6,6 @@ import { collectionOperations } from "../../../shared/curriculum/collectionLesso
 import { useState } from "react";
 import { Clock3, RotateCcw, Save, SlidersHorizontal } from "lucide-react";
 import { updateLesson } from "./lessonService";
-import { lessonNameError } from "./lessonValidation.js";
 import LessonScoringRules from "./LessonScoringRules";
 
 const timeLimitFields = {
@@ -27,8 +26,6 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
   const toast = useActionToast();
   const [form, setForm] = useState(() => structuredClone(lesson));
   const [isSaving, setIsSaving] = useState(false);
-  const [nameTouched, setNameTouched] = useState(false);
-  const nameError = nameTouched ? lessonNameError(form.name, text) : "";
   const [timeLimitErrors, setTimeLimitErrors] = useState({});
   const required = lesson.requiredPrerequisites ?? [];
   const hasTimeOverrides = lesson.hasDifficultyTimeLimits ?? lesson.hasDifficultyPresets;
@@ -48,16 +45,14 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
   async function save(e) {
     e.preventDefault();
     if (isSaving) return;
-    setNameTouched(true);
-    if (lessonNameError(form.name, text)) return;
     setIsSaving(true);
     try {
-      const { name, difficulty, status } = form;
+      const { difficulty, status } = form;
       const { sortOrder, timeLimit, timeLimitsByDifficulty, hintsAllowed, prerequisites } = form.config;
       const submittedOverrides = Object.fromEntries(Object.entries(timeLimitsByDifficulty ?? {})
         .map(([key, value]) => [key, timeLimitValue(value)]));
       const rows = await updateLesson(lesson.id, {
-        name: name.trim(), difficulty, status,
+        difficulty, status,
         config: { sortOrder, timeLimit: timeLimitValue(timeLimit), timeLimitsByDifficulty: submittedOverrides, hintsAllowed,
           prerequisites: prerequisites.filter((id) => !required.includes(id)) },
       });
@@ -85,15 +80,11 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
             </div>
           </div>
           <div className="lesson-config-fields">
-            <label>
-              <span className="field-label">{text("Tên hiển thị")}</span>
-              <input id="lesson-display-name" className="field" required maxLength={100} value={form.name}
-                aria-invalid={Boolean(nameError)} aria-describedby={nameError ? "lesson-name-error" : undefined}
-                onBlur={() => setNameTouched(true)}
-                onInvalid={(event) => { event.preventDefault(); setNameTouched(true); event.currentTarget.focus(); }}
-                onChange={(e) => setForm({ ...form, name: e.target.value })} />
-              {nameError && <p id="lesson-name-error" role="alert" className="text-sm text-red-600">{nameError}</p>}
-            </label>
+            <div>
+              <span id="lesson-name-label" className="field-label">{text("Tên bài học", "Lesson name")}</span>
+              <p className="field" aria-labelledby="lesson-name-label">{lesson.name}</p>
+              <p className="lesson-config-help">{text("Tên bài học chỉ để xem và không thể thay đổi.", "Lesson names are read-only and cannot be changed.")}</p>
+            </div>
             <label>
               <span className="field-label">{text("Trạng thái")}</span>
               <select className="field" value={form.status}
@@ -183,7 +174,6 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
         <div className="lesson-config-actions">
           <button type="button" className="btn-secondary" onClick={() => {
             setForm(structuredClone(lesson));
-            setNameTouched(false);
             setTimeLimitErrors({});
           }}>
             <RotateCcw size={16} aria-hidden="true" />{text("Hoàn tác")}
