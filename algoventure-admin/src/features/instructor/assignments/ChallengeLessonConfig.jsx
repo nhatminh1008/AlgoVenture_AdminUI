@@ -25,9 +25,9 @@ export default function ChallengeLessonConfig({ id, name, config, sortPolicy, st
     : "";
   const limitErrorId = fieldId + "-time-error";
   const configure = (field, value) => onChange({ ...config, [field]: value });
-  return <fieldset disabled={disabled} className="mt-4 space-y-3 rounded-xl border border-slate-200 p-4">
+  return <fieldset disabled={disabled} className="challenge-lesson-config mt-4 rounded-xl border border-slate-200 px-4 pb-4 pt-2">
     <legend className="px-2 text-sm font-bold">{text("Cấu hình ")} {name}</legend>
-    <label className="instructor-pick flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(config)} onChange={event => {
+    <label className="instructor-pick col-span-full flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(config)} onChange={event => {
       onChange(event.target.checked ? { timeLimitSeconds: 300, difficulty: "easy" } : null);
     }} />{text("Tùy chỉnh cho bài giao này")}</label>
     {config && <>

@@ -6,7 +6,7 @@ import { useText } from "../../../preferences/preferencesContext";
 import InstructorLink from "../workspace/InstructorLink";
 import { progressResultsPath } from "../workspace/useInstructorNavigation";
 import { useInstructorParams } from "../workspace/useInstructorParams";
-import { ClipboardList, Eye, Plus } from "lucide-react";
+import { Eye, Plus } from "lucide-react";
 import { useClassrooms } from "../workspace/useClassrooms";
 import { getQuizStatusLabel } from "./quizStatus";
 
@@ -29,6 +29,10 @@ export default function ClassQuizzes({ classId }) {
     { key: "questions", title: text("Số câu hỏi"), render: (quiz) => quiz.questions.length },
     { key: "points", title: text("Tổng điểm"), render: (quiz) => quiz.questions.reduce((sum, question) => sum + question.points, 0) },
     { key: "due", title: text("Hạn hoàn thành"), render: (quiz) => dueLabel(quiz) || text("Chưa đặt") },
+    {
+      key: "recipients", title: text("Người nhận", "Recipients"),
+      render: ({ recipientCount }) => recipientCount === null ? text("Cả lớp", "Whole class") : recipientCount ?? "—",
+    },
     {
       key: "status", title: text("Trạng thái"),
       render: (quiz) => {
@@ -54,37 +58,25 @@ export default function ClassQuizzes({ classId }) {
     },
   ];
   return (
-    <div>
-      <div className="instructor-section-actions mb-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="font-bold text-slate-900">{text("Bộ câu hỏi trắc nghiệm")}</h2>
-        </div>
-        {rows.length > 0 && addQuizPath && (
+    <div className="space-y-4">
+      <div className="instructor-section-actions flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-semibold">{text("Bộ câu hỏi trắc nghiệm")} ({rows.length})</h2>
+        {addQuizPath && (
           <InstructorLink className="btn-primary" to={addQuizPath}>
-            <Plus size={17} />
+            <Plus size={17} aria-hidden="true" />
             {text("Giao quiz", "Assign quiz")}
           </InstructorLink>
         )}
       </div>
-      {rows.length ? (
-        <div className="panel overflow-hidden">
-          <RecordTable label={text("Bộ câu hỏi trắc nghiệm")} columns={columns} rows={pagination.items} />
-          <Pagination pagination={pagination} />
-        </div>
-      ) : (
-        <div className="panel p-12 text-center">
-          <ClipboardList size={36} className="mx-auto mb-4 text-slate-300" />
-          <h3 className="font-semibold text-slate-800">
-            {classroom ? text("Lớp chưa có bộ câu hỏi") : text("Chưa có bộ câu hỏi")}
-          </h3>
-          {addQuizPath && (
-            <InstructorLink className="btn-primary mt-5" to={addQuizPath}>
-              <Plus size={17} />
-              {text("Giao quiz", "Assign quiz")}
-            </InstructorLink>
-          )}
-        </div>
-      )}
+      <div className="panel overflow-hidden">
+        <RecordTable
+          label={text("Bộ câu hỏi trắc nghiệm")}
+          columns={columns}
+          rows={pagination.items}
+          emptyMessage={text(classroom ? "Lớp chưa có bộ câu hỏi" : "Chưa có bộ câu hỏi")}
+        />
+        <Pagination pagination={pagination} />
+      </div>
     </div>
   );
 }
