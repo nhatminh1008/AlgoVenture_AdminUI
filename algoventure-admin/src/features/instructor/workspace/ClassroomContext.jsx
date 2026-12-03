@@ -11,6 +11,8 @@ import {
   deliverAssignment,
   duplicateAssignmentTemplate,
   getInstructorState,
+  removeAssignment,
+  removeQuiz,
   saveAssignmentTemplate,
   saveClassroom,
 } from "./instructorWorkspaceService";
@@ -50,12 +52,17 @@ export function ClassroomProvider({ children }) {
     }));
     await refresh();
   }
-  async function remove(collection, deleteRecord, id) {
+  async function remove(collection, deleteRecord, id, classWork = false) {
     await deleteRecord(id);
+    const archivedAt = new Date().toISOString();
     setData((previous) => ({
       ...previous,
-      [collection]: previous[collection].filter((item) => item.id !== id),
+      [collection]: previous[collection].flatMap((item) => {
+        if (item.id !== id) return [item];
+        return classWork && item.status !== "Draft" ? [{ ...item, archivedAt }] : [];
+      }),
     }));
+    if (classWork) await refresh();
   }
   async function deliver(classroomId, values) {
     const assignment = await save("assignments", (body) => deliverAssignment(classroomId, body), values);
@@ -95,6 +102,8 @@ export function ClassroomProvider({ children }) {
         saveAssignmentTemplate: (v, id) => save("assignmentTemplates", saveAssignmentTemplate, v, id),
         duplicateAssignmentTemplate: (id) => save("assignmentTemplates", duplicateAssignmentTemplate, id),
         removeAssignmentTemplate: (id) => remove("assignmentTemplates", deleteAssignmentTemplate, id),
+        removeAssignment: (id) => remove("assignments", removeAssignment, id, true),
+        removeQuiz: (id) => remove("quizzes", removeQuiz, id, true),
         deliverAssignment: deliver,
         addQuizRecipients: (classId, quizId, recipients) =>
           save("quizzes", (body) => addQuizRecipients(classId, quizId, body), recipients, quizId),

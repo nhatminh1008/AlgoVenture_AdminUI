@@ -4,11 +4,14 @@ import Pagination from "../../../shared/components/Pagination";
 import RecordTable from "../../../shared/components/RecordTable";
 import InstructorLink from "../workspace/InstructorLink";
 import { progressResultsPath } from "../workspace/useInstructorNavigation";
+import ClassWorkRemovalButton from "../workspace/ClassWorkRemovalButton";
+import { useClassrooms } from "../workspace/useClassrooms";
 
 const statuses = { Draft: "Bản nháp", Active: "Đang giao", Closed: "Đã đóng" };
 
 export default function AssignmentDeliveryTable({ pagination, classroom, classes = [], showClass = false, emptyMessage }) {
   const text = useText();
+  const { removeAssignment } = useClassrooms();
   const columns = [
     { key: "title", title: text("Bộ thử thách"), layout: "primary", render: (row) => <strong>{row.title}</strong> },
     ...(showClass ? [{ key: "class", title: text("Lớp học"), render: (row) => classes.find((item) => item.id === row.classId)?.name }] : []),
@@ -38,6 +41,8 @@ export default function AssignmentDeliveryTable({ pagination, classroom, classes
             to={progressResultsPath(row.classId, "assignments", row.id)}>
             {text("Xem kết quả", "View results")}
           </InstructorLink>}
+          {classroom && !classroom.archivedAt && !row.archivedAt &&
+            <ClassWorkRemovalButton item={row} onRemove={removeAssignment} />}
         </div>;
       },
     },

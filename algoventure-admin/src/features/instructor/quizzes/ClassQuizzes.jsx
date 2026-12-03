@@ -9,14 +9,20 @@ import { useInstructorParams } from "../workspace/useInstructorParams";
 import { Eye, Plus } from "lucide-react";
 import { useClassrooms } from "../workspace/useClassrooms";
 import { getQuizStatusLabel } from "./quizStatus";
+import ClassWorkRemovalButton from "../workspace/ClassWorkRemovalButton";
+import ClassWorkArchiveFilter from "../workspace/ClassWorkArchiveFilter";
 
 export default function ClassQuizzes({ classId }) {
   const text = useText();
-  const { classes, quizzes } = useClassrooms();
-  const rows = quizzes.filter(quiz => quiz.status !== "Draft" && (!classId || quiz.classId === classId));
+  const { classes, quizzes, removeQuiz } = useClassrooms();
   const classroom = classes.find((item) => item.id === classId);
-  const addQuizPath = classroom && !classroom.archivedAt ? `/instructor/quizzes?${new URLSearchParams({ classId })}` : null;
-  const pagination = usePagination(rows, classId, useInstructorParams("quizPage"));
+  const controls = useInstructorParams("quizPage");
+  const showArchived = controls.params.get("archived") === "1";
+  const rows = quizzes.filter(quiz => (!classId || quiz.classId === classId) &&
+    (classroom?.archivedAt || Boolean(quiz.archivedAt) === showArchived));
+  const addQuizPath = classroom && !classroom.archivedAt && !showArchived
+    ? `/instructor/quizzes?${new URLSearchParams({ classId })}` : null;
+  const pagination = usePagination(rows, classId, controls);
   const columns = [
     {
       key: "title", title: text("Tên bộ câu hỏi", "Quiz name"), layout: "primary",
@@ -47,11 +53,14 @@ export default function ClassQuizzes({ classId }) {
         const quizUrl = `/instructor/classes/${quiz.classId}/quizzes/${quiz.id}`;
         return (
           <div className="table-actions">
-            <InstructorLink className="btn-row-action" aria-label={`${text("Xem kết quả", "View results")} · ${quiz.title}`}
-              to={progressResultsPath(quiz.classId, "quizzes", quiz.id)}>{text("Xem kết quả", "View results")}</InstructorLink>
+            {quiz.status !== "Draft" && <InstructorLink className="btn-row-action"
+              aria-label={`${text("Xem kết quả", "View results")} · ${quiz.title}`}
+              to={progressResultsPath(quiz.classId, "quizzes", quiz.id)}>{text("Xem kết quả", "View results")}</InstructorLink>}
             <InstructorLink className="btn-row-action" aria-label={`${text("Xem và làm thử")}: ${quiz.title}`} to={`${quizUrl}?tab=preview`}>
               <Eye aria-hidden="true" />{text("Xem và làm thử")}
             </InstructorLink>
+            {classroom && !classroom.archivedAt && !quiz.archivedAt &&
+              <ClassWorkRemovalButton item={quiz} onRemove={removeQuiz} />}
           </div>
         );
       },
@@ -61,6 +70,7 @@ export default function ClassQuizzes({ classId }) {
     <div className="space-y-4">
       <div className="instructor-section-actions flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold">{text("Bộ câu hỏi trắc nghiệm")} ({rows.length})</h2>
+        {classroom && !classroom.archivedAt && <ClassWorkArchiveFilter controls={controls} />}
         {addQuizPath && (
           <InstructorLink className="btn-primary" to={addQuizPath}>
             <Plus size={17} aria-hidden="true" />
@@ -73,7 +83,8 @@ export default function ClassQuizzes({ classId }) {
           label={text("Bộ câu hỏi trắc nghiệm")}
           columns={columns}
           rows={pagination.items}
-          emptyMessage={text(classroom ? "Lớp chưa có bộ câu hỏi" : "Chưa có bộ câu hỏi")}
+          emptyMessage={showArchived ? text("Chưa có quiz đã lưu trữ.", "No archived quizzes.")
+            : text(classroom ? "Lớp chưa có bộ câu hỏi" : "Chưa có bộ câu hỏi")}
         />
         <Pagination pagination={pagination} />
       </div>

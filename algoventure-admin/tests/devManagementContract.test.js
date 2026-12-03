@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { changeUserRole, createUser, lockUser, setUserLocked } from "../src/features/admin/users/userService.js";
 import { listClassroomMembers, setClassroomLocked } from "../src/features/admin/classrooms/adminClassroomService.js";
-import { closeQuiz } from "../src/features/instructor/workspace/instructorWorkspaceService.js";
+import { closeQuiz, removeAssignment, removeQuiz } from "../src/features/instructor/workspace/instructorWorkspaceService.js";
 
 test("administration and quiz writes use the Backend dev routes and CSRF", async (t) => {
   const calls = [];
@@ -29,6 +29,8 @@ test("administration and quiz writes use the Backend dev routes and CSRF", async
   await setClassroomLocked("class/1", false);
   await listClassroomMembers("class/1");
   await closeQuiz("quiz/1");
+  await removeAssignment("challenge/2");
+  await removeQuiz("quiz/1");
 
   assert.deepEqual(calls.map(({ path, method, body }) => [method, path, body]), [
     ["POST", "/api/admin/users", {
@@ -42,6 +44,8 @@ test("administration and quiz writes use the Backend dev routes and CSRF", async
     ["PUT", "/api/admin/classes/class%2F1/lock", { locked: false }],
     ["GET", "/api/admin/classes/class%2F1/members", undefined],
     ["POST", "/api/instructor/assignments/quiz%2F1/close", undefined],
+    ["DELETE", "/api/instructor/assignments/challenge%2F2", undefined],
+    ["DELETE", "/api/instructor/quizzes/quiz%2F1", undefined],
   ]);
   assert.ok(calls.every((call) => call.credentials === "include"));
   assert.ok(calls.filter((call) => call.method !== "GET").every((call) => call.csrf === "fixture"));

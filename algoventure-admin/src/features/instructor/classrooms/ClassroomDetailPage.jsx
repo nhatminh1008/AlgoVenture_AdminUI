@@ -18,6 +18,7 @@ import ClassQuizzes from "../quizzes/ClassQuizzes";
 import { StudentSearch } from "../reports/StudentProgressLinks";
 import { filterStudents } from "../reports/filterStudents";
 import { useInstructorParams } from "../workspace/useInstructorParams";
+import ClassWorkArchiveFilter from "../workspace/ClassWorkArchiveFilter";
 
 export default function ClassroomDetailPage() {
   const text = useText();
@@ -25,12 +26,15 @@ export default function ClassroomDetailPage() {
   const { classes, students, assignments } = useClassrooms();
   const classroom = classes.find((item) => item.id === classId);
   const members = students.filter((item) => item.classId === classId);
-  const sets = assignments.filter((item) => item.classId === classId);
   const controls = useInstructorParams();
   const { params } = controls;
   const query = params.get("q") ?? "";
   const membersPage = usePagination(filterStudents(members, query), classId, controls);
-  const setsPage = usePagination(sets, classId, useInstructorParams("setsPage"));
+  const setsControls = useInstructorParams("setsPage");
+  const showArchived = setsControls.params.get("archived") === "1";
+  const sets = assignments.filter((item) => item.classId === classId &&
+    (classroom?.archivedAt || Boolean(item.archivedAt) === showArchived));
+  const setsPage = usePagination(sets, classId, setsControls);
   const memberColumns = [
     { key: "name", title: text("Sinh viên"), layout: "primary", render: (member) => <StudentIdentity name={member.name} /> },
     { key: "email", title: text("Email"), layout: "secondary", render: (member) => member.email },
@@ -79,12 +83,16 @@ export default function ClassroomDetailPage() {
           <div className="space-y-4">
             <div className="instructor-section-actions flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-semibold">{text("Bộ thử thách")} ({sets.length})</h2>
-              {!classroom.archivedAt && <InstructorLink className="btn-primary" to={`/instructor/classes/${classId}/assign`}>
-                <Plus size={17} />{text("Giao bài")}
-              </InstructorLink>}
+              {!classroom.archivedAt && <>
+                <ClassWorkArchiveFilter controls={setsControls} />
+                {!showArchived && <InstructorLink className="btn-primary" to={`/instructor/classes/${classId}/assign`}>
+                  <Plus size={17} />{text("Giao bài")}
+                </InstructorLink>}
+              </>}
             </div>
             <AssignmentDeliveryTable pagination={setsPage} classroom={classroom}
-              emptyMessage={text("Lớp chưa có bộ thử thách")} />
+              emptyMessage={showArchived ? text("Chưa có bộ thử thách đã lưu trữ.", "No archived challenge sets.")
+                : text("Lớp chưa có bộ thử thách")} />
           </div>
         )}
         {tab === "students" && (

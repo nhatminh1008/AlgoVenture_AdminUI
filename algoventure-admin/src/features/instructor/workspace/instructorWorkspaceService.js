@@ -24,6 +24,14 @@ export function deleteAssignmentTemplate(id) {
   return api(`/instructor/assignment-templates/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
+export function removeAssignment(id) {
+  return api(`/instructor/assignments/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function removeQuiz(id) {
+  return api(`/instructor/quizzes/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
 export function deliverAssignment(classroomId, values) {
   return api(`/instructor/classes/${encodeURIComponent(classroomId)}/assignment-deliveries`, { method: "POST", body: values });
 }

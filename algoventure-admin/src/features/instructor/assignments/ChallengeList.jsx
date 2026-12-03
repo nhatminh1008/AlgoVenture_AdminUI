@@ -1,7 +1,7 @@
 import { useActionToast } from "../../../shared/components/useActionToast";
 import InstructorBackLink from "../workspace/InstructorBackLink";
 import { useInstructorParams } from "../workspace/useInstructorParams";
-import { Plus, Trash2 } from "lucide-react";
+import { Archive, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useText } from "../../../preferences/preferencesContext";
 import Pagination from "../../../shared/components/Pagination";
@@ -23,11 +23,16 @@ export default function ChallengeList() {
   const pagination = usePagination(matchingTemplates, search, controls);
 
   async function remove(item) {
-    if (deletingId || !window.confirm(text(`Xóa bản nháp “${item.title}”?`, `Delete draft “${item.title}”?`))) return;
+    const prompt = item.locked
+      ? text(`Lưu trữ “${item.title}” khỏi thư viện? Bài đã giao và kết quả trong lớp được giữ lại.`,
+        `Archive “${item.title}” from the library? Classroom deliveries and results are kept.`)
+      : text(`Xóa bản nháp “${item.title}”?`, `Delete draft “${item.title}”?`);
+    if (deletingId || !window.confirm(prompt)) return;
     setDeletingId(item.id);
     try {
       await removeAssignmentTemplate(item.id);
-      toast(text("Đã xóa bản nháp bộ thử thách.", "Challenge draft deleted."));
+      toast(item.locked ? text("Đã lưu trữ bộ thử thách.", "Challenge set archived.")
+        : text("Đã xóa bản nháp bộ thử thách.", "Challenge draft deleted."));
     } catch (failure) {
       toast(failure.message, true);
     } finally {
@@ -47,22 +52,21 @@ export default function ChallengeList() {
     },
     {
       key: "actions", title: text("Thao tác"), layout: "actions",
-      render: (item) => (
-        <div className="table-actions">
+      render: (item) => {
+        const label = item.locked ? text("Lưu trữ", "Archive") : text("Xóa bản nháp", "Delete draft");
+        const Icon = item.locked ? Archive : Trash2;
+        return <div className="table-actions">
           <InstructorLink className="btn-row-action"
             to={"/instructor/challenges?assignmentTemplateId=" + encodeURIComponent(item.id)}>
             {item.locked ? text("Xem chi tiết") : text("Chỉnh sửa")}
           </InstructorLink>
-          {!item.locked && (
-            <button type="button" className="btn-row-action btn-row-action-danger"
-              aria-label={`${text("Xóa bản nháp", "Delete draft")} · ${item.title}`}
-              disabled={deletingId !== null} onClick={() => remove(item)}>
-              <Trash2 aria-hidden="true" />
-              {deletingId === item.id ? text("Đang xóa…", "Deleting…") : text("Xóa bản nháp", "Delete draft")}
-            </button>
-          )}
-        </div>
-      ),
+          <button type="button" className="btn-row-action btn-row-action-danger"
+            aria-label={`${label} · ${item.title}`} disabled={deletingId !== null} onClick={() => remove(item)}>
+            <Icon aria-hidden="true" />
+            {deletingId === item.id ? text("Đang lưu…") : label}
+          </button>
+        </div>;
+      },
     },
   ];
 

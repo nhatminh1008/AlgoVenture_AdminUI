@@ -30,12 +30,17 @@ export default function InstructorQuizzesPage() {
   const pagination = usePagination(filtered, search, controls);
 
   async function archive(template) {
-    if (busyId || !window.confirm(text(`Xóa bản nháp “${template.title}”?`, `Delete draft “${template.title}”?`))) return;
+    const prompt = template.locked
+      ? text(`Lưu trữ “${template.title}” khỏi thư viện? Quiz đã giao và kết quả trong lớp được giữ lại.`,
+        `Archive “${template.title}” from the library? Classroom quizzes and results are kept.`)
+      : text(`Xóa bản nháp “${template.title}”?`, `Delete draft “${template.title}”?`);
+    if (busyId || !window.confirm(prompt)) return;
     setBusyId(template.id);
     try {
       await archiveQuizTemplate(template.id);
       await refresh();
-      toast(text("Đã xóa bản nháp bộ câu hỏi.", "Quiz draft deleted."));
+      toast(template.locked ? text("Đã lưu trữ bộ câu hỏi.", "Quiz template archived.")
+        : text("Đã xóa bản nháp bộ câu hỏi.", "Quiz draft deleted."));
     } catch (failure) {
       toast(failure.message, true);
     } finally {
@@ -62,6 +67,7 @@ export default function InstructorQuizzesPage() {
     { key: "status", title: text("Trạng thái"), render: item => item.locked ? text("Đã khóa", "Locked") : text("Bản nháp") },
     { key: "actions", title: text("Thao tác"), layout: "actions", render: item => {
       const validation = validateQuizTemplate(item);
+        const removeLabel = item.locked ? text("Lưu trữ", "Archive") : text("Xóa bản nháp", "Delete draft");
       return <>
         {validation && <p className="quiz-field-error mb-2 text-sm">{translateQuizError(validation, text)}</p>}
         <div className="table-actions">
@@ -76,10 +82,10 @@ export default function InstructorQuizzesPage() {
               {text("Nhân bản đề", "Duplicate template")}
             </button>
           </>}
-          {!item.locked && <button type="button" disabled={busyId !== null}
+          <button type="button" disabled={busyId !== null} aria-label={`${removeLabel} · ${item.title}`}
             className="btn-row-action btn-row-action-danger" onClick={() => void archive(item)}>
-            {text("Xóa bản nháp", "Delete draft")}
-          </button>}
+            {removeLabel}
+          </button>
         </div>
       </>;
     } },
