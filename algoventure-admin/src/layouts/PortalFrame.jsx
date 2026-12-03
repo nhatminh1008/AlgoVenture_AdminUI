@@ -1,27 +1,21 @@
 import { useText } from "../preferences/preferencesContext";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, matchPath, NavLink, useLocation, useMatch } from "react-router-dom";
-import { ArrowUpRight, ChevronRight, Command, LogOut, Menu, Search, X } from "lucide-react";
-import LanguageToggle from "../preferences/LanguageToggle";
+import { ChevronRight, LogOut, Menu, X } from "lucide-react";
 import ThemeToggle from "../preferences/ThemeToggle";
 import BrandMark from "../shared/components/BrandMark";
 import "./PortalFrame.css";
 import "./PortalMobile.css";
 
-const normalize = (value) => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
-
 export default function PortalFrame({ user, logout, navItems, activePath, pageTitle, className = "", children }) {
   const text = useText();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [query, setQuery] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const navigationId = useId();
   const logoutTitleId = useId();
   const logoutDescriptionId = useId();
   const menuButton = useRef(null);
   const sidebar = useRef(null);
-  const searchDialog = useRef(null);
-  const searchInput = useRef(null);
   const logoutDialog = useRef(null);
   const cancelLogout = useRef(null);
   const { pathname } = useLocation();
@@ -32,9 +26,6 @@ export default function PortalFrame({ user, logout, navItems, activePath, pageTi
   const pageName = profileMatch ? text("Hồ sơ của tôi") : pageTitle ?? current.name;
   const initials = user.name?.trim().split(/\s+/).map((part) => part[0]).slice(-2).join("") || "AV";
   const isAdmin = user.role === "admin";
-  const results = navItems.filter((item) => normalize(item.name).includes(normalize(query.trim())));
-
-  function openSearch() { setQuery(""); searchDialog.current?.showModal(); searchInput.current?.focus(); }
   function closeMenu() { setMenuOpen(false); }
   function confirmLogout() {
     logoutDialog.current.showModal();
@@ -52,14 +43,6 @@ export default function PortalFrame({ user, logout, navItems, activePath, pageTi
     }
   }
   useEffect(() => { document.title = pageName; }, [pageName]);
-  useEffect(() => {
-    const keydown = (event) => {
-      if (logoutDialog.current?.open) return;
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); openSearch(); }
-    };
-    window.addEventListener("keydown", keydown);
-    return () => window.removeEventListener("keydown", keydown);
-  }, []);
   useEffect(() => {
     if (!menuOpen) return;
     const previous = document.body.style.overflow;
@@ -106,7 +89,6 @@ export default function PortalFrame({ user, logout, navItems, activePath, pageTi
         <div className="portal-sidebar-bottom">
           <div className="portal-drawer-preferences">
             <ThemeToggle />
-            <LanguageToggle />
           </div>
           <div className="portal-account">
             <span className="portal-avatar" aria-hidden="true">{initials}</span>
@@ -126,22 +108,12 @@ export default function PortalFrame({ user, logout, navItems, activePath, pageTi
               <strong aria-current="page">{pageName}</strong>
             </div>
           </div>
-          <button className="portal-search-trigger" onClick={openSearch} aria-label={text("Tìm trang")} aria-keyshortcuts="Control+k Meta+k">
-            <Search size={17} /><span>{text("Tìm trang…")}</span><kbd>Ctrl K</kbd>
-          </button>
           <div className="portal-topbar-preferences">
             <ThemeToggle />
-            <LanguageToggle />
           </div>
         </header>
         <main id="main-content" className="portal-content" tabIndex={-1}>{children}</main>
       </div>
-      <dialog ref={searchDialog} className="portal-search-dialog" aria-labelledby="portal-search-title" onClick={(event) => { if (event.target === event.currentTarget) searchDialog.current.close(); }}>
-        <div className="portal-search-dialog-header"><Command size={20} /><h2 id="portal-search-title">{text("Đi đến trang")}</h2><button onClick={() => searchDialog.current.close()} aria-label={text("Đóng tìm kiếm")}><X size={20} /></button></div>
-        <label className="portal-dialog-search"><Search size={18} /><input ref={searchInput} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text("Tìm trang bạn cần…")} aria-label={text("Tìm trang")} /></label>
-        <div className="portal-search-results">{results.map((item) => <Link key={item.path} to={item.path} onClick={() => { searchDialog.current.close(); setMenuOpen(false); }}>{item.icon}<span>{item.name}</span><ArrowUpRight size={16} /></Link>)}{!results.length && <p role="status">{text("Không tìm thấy trang phù hợp.")}</p>}</div>
-        <p className="portal-search-hint">{text("Dùng Tab để chọn · Enter để mở · Esc để đóng")}</p>
-      </dialog>
       <dialog ref={logoutDialog} className="portal-logout-dialog" role="alertdialog"
         aria-labelledby={logoutTitleId} aria-describedby={logoutDescriptionId}>
         <form onSubmit={signOut}>

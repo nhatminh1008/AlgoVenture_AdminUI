@@ -100,9 +100,6 @@ export default function PlatformSettingsPage() {
               {text("Xuất dữ liệu portal (JSON)")}
             </button>
           </div>
-          <p className="text-xs leading-5 text-slate-500">
-            {text("Tệp xuất gồm danh sách tài khoản, lớp và thống kê; không phải bản sao lưu toàn bộ database hoặc nội dung tệp tài liệu.")}
-          </p>
         </form>
       )}
     </div>

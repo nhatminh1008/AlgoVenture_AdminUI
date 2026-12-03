@@ -2,7 +2,7 @@ import { Copy } from "lucide-react";
 import { useText } from "../../preferences/preferencesContext";
 import { useActionToast } from "./useActionToast";
 
-export default function ReadOnlyIdentity({ label, value }) {
+export default function ReadOnlyIdentity({ label, value, showNote = true }) {
   const text = useText();
   const toast = useActionToast();
   async function copy() {
@@ -20,6 +20,6 @@ export default function ReadOnlyIdentity({ label, value }) {
       <button type="button" className="btn-secondary" disabled={!value} onClick={copy}
         aria-label={text(`Sao chép ${label}`, `Copy ${label}`)}><Copy size={17} aria-hidden="true" /></button>
     </div>
-    <p className="mt-1 text-sm text-slate-600">{text("Không thể thay đổi sau khi tạo tài khoản.", "Cannot be changed after account creation.")}</p>
+    {showNote && <p className="mt-1 text-sm text-slate-600">{text("Không thể thay đổi sau khi tạo tài khoản.", "Cannot be changed after account creation.")}</p>}
   </div>;
 }

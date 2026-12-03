@@ -37,9 +37,6 @@ export default function FeatureFlagsPage() {
     <div className="mx-auto max-w-4xl">
       <AdminPageHeader title="Feature Toggles" />
       <ApiFeedback state={state} />
-      <p className="mb-5 text-sm text-slate-500">
-        {text("Unity kiểm tra các thay đổi khi mở game, khi quay lại cửa sổ và định kỳ khi đang chơi.", "Unity checks for changes on launch, on focus, and periodically during play.")}
-      </p>
       <div className="space-y-5">
         {["Learning", "Social", "System"].map((category) => (
           <section className="admin-feature-panel panel p-6" key={category}>

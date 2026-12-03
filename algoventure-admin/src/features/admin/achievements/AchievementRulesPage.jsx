@@ -46,8 +46,8 @@ export default function AchievementRulesPage() {
       <section className="admin-feature-panel panel p-6">
         <h2 className="text-lg font-bold">{text("Danh mục thành tựu", "Achievement catalog")}</h2>
         <p className="mt-1 text-sm text-portal-muted">
-          {text("Bật hoặc tắt khả năng nhận từng thành tựu. Người chơi giữ các thành tựu đã nhận.",
-            "Control which achievements players can earn. Players keep achievements they have already earned.")}
+          {text("Người chơi giữ các thành tựu đã nhận khi bạn tắt chúng.",
+            "Players keep earned achievements when you disable them.")}
         </p>
         {Object.entries(groups).map(([group, labels]) => {
           const items = rules.data.filter((rule) => (rule.group ?? "journey") === group);

@@ -64,7 +64,6 @@
 }
 
 .lesson-config-card-head h2 { font-size: 17px; font-weight: 750; letter-spacing: -.012em; }
-.lesson-config-card-head p { margin-top: 3px; color: var(--portal-muted); font-size: 13px; line-height: 1.55; }
 
 .lesson-config-fields, .lesson-config-override-grid { display: grid; gap: 15px; }
 .lesson-config-fields > *, .lesson-config-override-grid > * { min-width: 0; }
@@ -140,7 +139,7 @@
 .lesson-score-tier strong { font-size: clamp(12px, 2.4cqi, 16px); font-weight: 750; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .lesson-score-share { color: var(--portal-muted); font-size: 11px; }
 
-.lesson-score-details { margin-top: 17px; }
+.lesson-score-details { margin-top: 8px; }
 .lesson-score-details > div + div { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--portal-line); }
 .lesson-score-details dt { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; }
 .lesson-score-details dt svg { flex: 0 0 auto; color: var(--portal-info-ink); }
@@ -162,7 +161,6 @@
 }
 .lesson-score-disclosure summary::-webkit-details-marker { display: none; }
 .lesson-score-disclosure[open] summary svg { transform: rotate(180deg); }
-.lesson-score-disclosure .lesson-score-details { margin-top: 8px; }
 
 @container (min-width: 460px) {
   .lesson-config-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }

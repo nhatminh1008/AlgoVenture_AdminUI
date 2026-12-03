@@ -76,7 +76,7 @@ export default function UserForm({ form, isOwnProfile, viewing, editableRoles, r
             value={form.email}
             onChange={(e) => onFieldChange("email", e.target.value)}
           />
-        </label> : <ReadOnlyIdentity label={text("Email")} value={form.email} />}
+        </label> : <ReadOnlyIdentity label={text("Email")} value={form.email} showNote={!viewing} />}
         {creating ? <label>
           <span className="field-label">{text("Tên đăng nhập (không bắt buộc)", "Username (optional)")}</span>
           <input className="field" autoComplete="off" minLength={3} maxLength={30}
@@ -85,7 +85,7 @@ export default function UserForm({ form, isOwnProfile, viewing, editableRoles, r
             aria-describedby="create-username-note" />
           <small id="create-username-note">{text("3–30 ký tự: chữ, số, dấu chấm, gạch dưới hoặc gạch ngang.",
             "3–30 characters: letters, numbers, dots, underscores or hyphens.")}</small>
-        </label> : <ReadOnlyIdentity label={text("Tên đăng nhập", "Username")} value={form.username} />}
+        </label> : <ReadOnlyIdentity label={text("Tên đăng nhập", "Username")} value={form.username} showNote={!viewing} />}
         {creating && (
           <div>
             <label htmlFor={passwordId} className="field-label">
@@ -121,17 +121,12 @@ export default function UserForm({ form, isOwnProfile, viewing, editableRoles, r
                 disabled={isSaving}
                 value={form.role}
                 aria-labelledby="user-role-label"
-                aria-describedby={form.id ? "user-role-note" : undefined}
                 onChange={(e) => onFieldChange("role", e.target.value)}
               >
                 {roleOptions.map((v) => (
                   <option key={v} value={v}>{text(roleLabels[v])}</option>
                 ))}
               </select>
-              {form.id && <span id="user-role-note" className="mt-1 block text-sm text-slate-600">
-                {text("Sau khi đổi vai trò, người dùng cần đăng nhập lại để nhận quyền mới.",
-                  "After a role change, the user signs in again to use their new permissions.")}
-              </span>}
             </label>
         )}
         {viewing && roleOptions.length === 0 && (
@@ -140,7 +135,13 @@ export default function UserForm({ form, isOwnProfile, viewing, editableRoles, r
           </div>
         )}
         {viewing && (
-          <div className="text-slate-600"><span className="field-label">{text("Trạng thái")}</span>{text(statusLabels[form.status])}</div>
+          <div className="text-slate-600">
+            <span className="field-label">{text("Trạng thái")}</span>
+            <span className="inline-flex items-center gap-2">
+              {form.status === "Active" && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-green-500" />}
+              {text(statusLabels[form.status])}
+            </span>
+          </div>
         )}
       </div>
       <fieldset className="grid gap-4 sm:grid-cols-2">

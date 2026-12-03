@@ -14,11 +14,7 @@ export default function LessonScoringRules() {
     <section aria-labelledby="lesson-scoring-rules" className="panel lesson-config-card lesson-scoring">
       <div className="lesson-config-card-head">
         <span className="lesson-config-icon lesson-scoring-icon" aria-hidden="true"><Trophy size={19} /></span>
-        <div>
-          <h2 id="lesson-scoring-rules">{text("Cách chấm thử thách", "Challenge scoring")}</h2>
-          <p>{text("Mỗi màn hoặc chặng có điểm thời gian và sao riêng.",
-            "Each level or stage earns its own time score and stars.")}</p>
-        </div>
+        <h2 id="lesson-scoring-rules">{text("Cách chấm thử thách", "Challenge scoring")}</h2>
       </div>
 
       <div className="lesson-score-thresholds">
@@ -33,28 +29,26 @@ export default function LessonScoringRules() {
         </ul>
       </div>
 
-      <dl className="lesson-score-details">
-        <div>
-          <dt><Clock3 size={17} aria-hidden="true" />{text("Điểm thời gian", "Time score")}</dt>
-          <dd>{text(
-            "Lấy số giây còn lại trên đồng hồ nhân 1.000, chia cho thời hạn của chặng rồi lấy phần nguyên.",
-            "Multiply the seconds left on the clock by 1,000, divide by the stage limit, and round down.",
-          )}</dd>
-        </div>
-        <div>
-          <dt><ListChecks size={17} aria-hidden="true" />{text("Phạt lỗi", "Error penalties")}</dt>
-          <dd>{text(
-            "Năm lỗi đầu trừ lần lượt 5%, 10%, 20%, 40% và 80% thời hạn khỏi đồng hồ.",
-            "The first five errors deduct 5%, 10%, 20%, 40%, and 80% of the time limit from the clock.",
-          )}</dd>
-        </div>
-      </dl>
       <details className="lesson-score-disclosure">
         <summary>
           {text("Chi tiết cách ghi nhận", "How scores are recorded")}
           <ChevronDown size={16} aria-hidden="true" />
         </summary>
         <dl className="lesson-score-details">
+          <div>
+            <dt><Clock3 size={17} aria-hidden="true" />{text("Điểm thời gian", "Time score")}</dt>
+            <dd>{text(
+              "Lấy số giây còn lại trên đồng hồ nhân 1.000, chia cho thời hạn của chặng rồi lấy phần nguyên.",
+              "Multiply the seconds left on the clock by 1,000, divide by the stage limit, and round down.",
+            )}</dd>
+          </div>
+          <div>
+            <dt><ListChecks size={17} aria-hidden="true" />{text("Phạt lỗi", "Error penalties")}</dt>
+            <dd>{text(
+              "Năm lỗi đầu trừ lần lượt 5%, 10%, 20%, 40% và 80% thời hạn khỏi đồng hồ.",
+              "The first five errors deduct 5%, 10%, 20%, 40%, and 80% of the time limit from the clock.",
+            )}</dd>
+          </div>
           <div>
             <dt><ShieldCheck size={17} aria-hidden="true" />{text("Xác nhận từng chặng", "Stage verification")}</dt>
             <dd>{text(

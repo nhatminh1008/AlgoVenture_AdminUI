@@ -32,10 +32,10 @@ export default function AdminDashboardPage() {
           </div></section>
           <section className="panel dashboard-section"><div className="dashboard-section-heading"><h2>{text("Truy cập nhanh")}</h2></div><div className="quick-actions">
             {[
-              { to: "/admin/users", icon: <ShieldCheck />, title: text("Quản lý tài khoản"), note: text("Xem hồ sơ và vô hiệu hóa tài khoản", "View profiles and deactivate accounts"), tone: "mint" },
-              { to: "/admin/classes", icon: <GraduationCap />, title: text("Quản lý lớp học"), note: text("Xem thành viên, lưu trữ và khôi phục lớp", "View members, archive and restore classrooms"), tone: "peach" },
-              { to: "/admin/content", icon: <BookOpen />, title: text("Thư viện bài học"), note: text("Tìm và cấu hình từng bài học", "Find and configure individual lessons"), tone: "lilac" },
-            ].map((item) => <Link className="quick-action" to={item.to} key={item.to}><span className={`tone-${item.tone}`}>{item.icon}</span><div><strong>{item.title}</strong><small>{item.note}</small></div><ArrowUpRight /></Link>)}
+              { to: "/admin/users", icon: <ShieldCheck />, title: text("Quản lý tài khoản"), tone: "mint" },
+              { to: "/admin/classes", icon: <GraduationCap />, title: text("Quản lý lớp học"), tone: "peach" },
+              { to: "/admin/content", icon: <BookOpen />, title: text("Thư viện bài học"), tone: "lilac" },
+            ].map((item) => <Link className="quick-action" to={item.to} key={item.to}><span className={`tone-${item.tone}`}>{item.icon}</span><div><strong>{item.title}</strong></div><ArrowUpRight /></Link>)}
           </div></section>
         </div>
         <section className="panel dashboard-activity"><div className="dashboard-section-heading"><h2>{text("Hoạt động gần đây")}</h2><Link to="/admin/analytics">{text("Xem tất cả")}<ArrowUpRight size={14} /></Link></div>
