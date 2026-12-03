@@ -3,3 +3,25 @@
 backend/target/
 backend/data/
 backend/*.log
+
+# Markdown documents and Unity sidecars remain local.
+*.md
+*.MD
+*.md.meta
+*.MD.meta
+*.markdown
+*.MARKDOWN
+*.markdown.meta
+*.MARKDOWN.meta
+*.mdown
+*.MDOWN
+*.mdown.meta
+*.MDOWN.meta
+*.mkd
+*.MKD
+*.mkd.meta
+*.MKD.meta
+*.mkdn
+*.MKDN
+*.mkdn.meta
+*.MKDN.meta
