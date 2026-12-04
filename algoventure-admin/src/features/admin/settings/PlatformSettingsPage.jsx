@@ -63,12 +63,10 @@ export default function PlatformSettingsPage() {
       <section className="panel space-y-5 p-6" aria-labelledby="maintenance-heading">
         <div className="flex items-center justify-between gap-4">
           <div><h2 id="maintenance-heading" className="text-lg font-semibold">{text("Bảo trì hệ thống", "System maintenance")}</h2>
-            <p>{current.enabled ? text("Đang bảo trì", "Under maintenance") : text("Hệ thống đang hoạt động", "System available")}</p></div>
+            {current.enabled && <p>{text("Đang bảo trì", "Under maintenance")}</p>}</div>
           <button type="button" role="switch" aria-checked={Boolean(current.enabled)} aria-label={text("Chế độ bảo trì", "Maintenance mode")}
             className="admin-feature-switch" disabled={isSubmitting} onClick={() => requestMaintenance(!current.enabled)}><span aria-hidden="true" /></button>
         </div>
-        <p>{text("Bảo trì áp dụng cả với người đang chơi. API gameplay và học tập bị chặn; quản trị viên vẫn sử dụng Portal để quản lý và tắt bảo trì.",
-          "Maintenance also affects active players. Gameplay and learning APIs are blocked; administrators can still manage the Portal and disable maintenance.")}</p>
         <label className="block"><span className="field-label">{text("Lý do bảo trì *", "Maintenance reason *")}</span>
           <textarea className="field" rows={3} maxLength={500} value={values.reason} disabled={isSubmitting}
             aria-invalid={Boolean(errors.maintenanceReason)} aria-describedby={errors.maintenanceReason ? "maintenance-reason-error" : undefined}

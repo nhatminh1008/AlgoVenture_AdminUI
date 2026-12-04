@@ -5,12 +5,6 @@
   overflow-wrap: anywhere;
 }
 
-.admin-shell .analytics-log-tab[aria-pressed="true"] {
-  background: var(--portal-lavender);
-  border-color: var(--portal-line-strong);
-  color: var(--portal-ink);
-}
-
 .admin-feature-switch {
   display: grid;
   width: 44px;

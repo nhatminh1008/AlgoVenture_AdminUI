@@ -6,12 +6,8 @@ import RecordTable from "../../../shared/components/RecordTable";
 import { useApiData } from "../../../shared/hooks/useApiData";
 import { vietnamTimeZone } from "../../../shared/timeZone";
 import { actionLabel, actionLabels, roleLabels } from "../recordLabels.js";
-import { getAdminLog, interactionEventLabels } from "./adminAnalyticsService";
+import { getAdminAuditLog } from "./adminAnalyticsService";
 
-const tabs = [
-  ["activity", "Hoạt động", "Activity"],
-  ["interaction", "Tương tác học tập", "Learning interactions"],
-];
 const emptyFilter = { query: "", kind: "", fromDate: "", toDate: "" };
 const fieldLabels = {
   name: "Họ tên", email: "Email", username: "Tên đăng nhập", role: "Vai trò", status: "Trạng thái",
@@ -57,21 +53,7 @@ function AuditAction({ row, text }) {
   </>;
 }
 
-function logColumns(interaction, locale, text) {
-  if (interaction) return [
-    { key: "day", title: text("Ngày nhận (UTC+7)", "Received day (UTC+7)"), layout: "primary", render: (row) => row.eventDay },
-    { key: "player", title: text("Mã người chơi", "Player code"), render: (row) => <code className="break-all text-xs">{row.playerCode}</code> },
-    { key: "lesson", title: text("Bài học", "Lesson"), render: (row) => text(row.lessonName || row.lessonId) },
-    { key: "event", title: text("Sự kiện", "Event"), render: (row) => (
-      <>
-        {Object.hasOwn(interactionEventLabels, row.eventKind) ? text(...interactionEventLabels[row.eventKind]) : row.eventKind}
-        <small className="block text-portal-muted">
-          {text("Bước", "Step")} {row.sequenceNo}
-          {row.correct != null && ` · ${row.correct ? text("Đúng", "Correct") : text("Sai", "Incorrect")}`}
-        </small>
-      </>
-    ) },
-  ];
+function logColumns(locale, text) {
   return [
     {
       key: "time", title: text("Thời điểm (UTC+7)", "Time (UTC+7)"), layout: "primary",
@@ -88,13 +70,12 @@ function logColumns(interaction, locale, text) {
   ];
 }
 
-function LogFilters({ interaction, applied, onApply, loading }) {
+function LogFilters({ applied, onApply, loading }) {
   const text = useText();
   const locale = useLocale();
   const queryInput = useRef(null);
   const [draft, setDraft] = useState(applied);
-  const labels = interaction ? interactionEventLabels : actionLabels;
-  const options = Object.entries(labels).map(([code, label]) => [code, text(...label)])
+  const options = Object.entries(actionLabels).map(([code, label]) => [code, text(...label)])
     .sort((a, b) => a[1].localeCompare(b[1], locale));
   const dateError = draft.fromDate && draft.toDate && draft.fromDate > draft.toDate;
   const hasFilter = Object.values(draft).some(Boolean) || Object.values(applied).some(Boolean);
@@ -113,8 +94,7 @@ function LogFilters({ interaction, applied, onApply, loading }) {
       <label className="min-w-0">
         <span className="field-label">{text("Tìm kiếm", "Search")}</span>
         <input ref={queryInput} type="search" name="query" className="field" maxLength={120} value={draft.query}
-          placeholder={interaction ? text("Mã người chơi, bài học hoặc sự kiện", "Player code, lesson, or event")
-            : text("Tên, email hoặc thao tác", "Name, email, or action")} onChange={change} />
+          placeholder={text("Tên, email hoặc thao tác", "Name, email, or action")} onChange={change} />
       </label>
       <label className="min-w-0">
         <span className="field-label">{text("Loại sự kiện", "Event type")}</span>
@@ -147,55 +127,38 @@ function LogFilters({ interaction, applied, onApply, loading }) {
   );
 }
 
-export default function AnalyticsLogs({ view, onViewChange, analyticsReady }) {
+export default function AnalyticsLogs({ analyticsReady }) {
   const text = useText();
   const locale = useLocale();
   const { hash } = useLocation();
   const section = useRef(null);
-  const [filters, setFilters] = useState({ activity: emptyFilter, interaction: emptyFilter });
-  const [position, setPosition] = useState({ view, page: 0 });
-  const page = position.view === view ? position.page : 0;
-  const { query, kind, fromDate, toDate } = filters[view];
-  const load = useCallback(() => getAdminLog(view, page, { query, kind, fromDate, toDate }), [view, page, query, kind, fromDate, toDate]);
+  const [filters, setFilters] = useState(emptyFilter);
+  const [page, setPage] = useState(0);
+  const { query, kind, fromDate, toDate } = filters;
+  const load = useCallback(() => getAdminAuditLog(page, { query, kind, fromDate, toDate }), [page, query, kind, fromDate, toDate]);
   const state = useApiData(load, null);
-  const interaction = view === "interaction";
-  const title = interaction ? text("Tương tác học tập", "Learning interactions") : text("Hoạt động", "Activity");
-  const setPage = (next) => setPosition({ view, page: next });
+  const title = text("Hoạt động", "Activity");
 
   useEffect(() => {
     if (hash === "#admin-activity") section.current?.scrollIntoView();
   }, [hash, analyticsReady]);
 
   function apply(next) {
-    const other = interaction ? "activity" : "interaction";
-    setFilters((current) => ({
-      [view]: next,
-      [other]: { ...current[other], fromDate: next.fromDate, toDate: next.toDate },
-    }));
+    setFilters(next);
     setPage(0);
   }
 
   return (
-    <section ref={section} id="admin-activity" className="panel overflow-hidden" aria-label={text("Nhật ký", "Logs")}>
+    <section ref={section} id="admin-activity" className="panel overflow-hidden" aria-labelledby="admin-activity-title">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-portal-line px-5 py-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label={text("Loại nhật ký", "Log type")}>
-          {tabs.map(([value, vi, en]) => (
-            <button key={value} type="button" className="analytics-log-tab btn-secondary"
-              aria-controls="analytics-log-results" aria-pressed={view === value} onClick={() => {
-                if (view !== value) {
-                  setPosition({ view: value, page: 0 });
-                  onViewChange(value);
-                }
-              }}>{text(vi, en)}</button>
-          ))}
-        </div>
+        <h2 id="admin-activity-title" className="text-lg font-semibold">{title}</h2>
         <button type="button" className="btn-secondary" disabled={state.loading} onClick={state.refresh}>{text("Làm mới")}</button>
       </div>
-      <LogFilters key={view} interaction={interaction} applied={filters[view]} onApply={apply} loading={state.loading} />
+      <LogFilters applied={filters} onApply={apply} loading={state.loading} />
       <div id="analytics-log-results">
         {(state.loading || state.error) && <div className="px-5"><ApiFeedback state={state} /></div>}
         {!state.loading && !state.error && state.data && <>
-          <RecordTable label={title} columns={logColumns(interaction, locale, text)} rows={state.data.events}
+          <RecordTable label={title} columns={logColumns(locale, text)} rows={state.data.events}
             emptyMessage={text("Không tìm thấy sự kiện phù hợp.", "No matching events found.")} />
           {(page > 0 || state.data.hasNext) && (
             <nav aria-label={text("Phân trang", "Pagination")} className="pagination-controls flex flex-wrap items-center justify-end gap-3 p-3 text-sm">

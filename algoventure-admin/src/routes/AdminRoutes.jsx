@@ -29,7 +29,7 @@ export const adminRoutes = (
       <Route path="levels" element={<pages.LegacyLessonConfiguration />} />
       <Route path="achievements" element={<pages.AchievementRulesPage />} />
       <Route path="analytics" element={<pages.SystemAnalyticsPage />} />
-      <Route path="interaction-logs" element={<Navigate to="/admin/analytics?tab=interaction" replace />} />
+      <Route path="interaction-logs" element={<Navigate to="/admin/analytics" replace />} />
       <Route path="features" element={<pages.FeatureFlagsPage />} />
       <Route path="settings" element={<pages.PlatformSettingsPage />} />
     </Route>

@@ -1,5 +1,4 @@
 import { useText } from "../../../preferences/preferencesContext";
-import { useSearchParams } from "react-router-dom";
 import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithErrorToast";
 import { ApiFeedback } from "../../../shared/components/ApiFeedback";
 import { AdminPageHeader } from "../AdminPageHeader";
@@ -11,17 +10,6 @@ import { getAdminAnalytics } from "./adminAnalyticsService";
 export default function SystemAnalyticsPage() {
   const text = useText();
   const state = useApiDataWithErrorToast(getAdminAnalytics, null);
-  const [params, setParams] = useSearchParams();
-  const view = params.get("tab") === "interaction" ? "interaction" : "activity";
-
-  function changeView(next) {
-    setParams((previous) => {
-      const updated = new URLSearchParams(previous);
-      if (next === "activity") updated.delete("tab");
-      else updated.set("tab", next);
-      return updated;
-    }, { preventScrollReset: true });
-  }
   return (
     <div className="mx-auto max-w-6xl">
       <AdminPageHeader title={text("Phân tích hệ thống")}>
@@ -50,7 +38,7 @@ export default function SystemAnalyticsPage() {
           ))}
         </dl>
       )}
-      <AnalyticsLogs view={view} onViewChange={changeView} analyticsReady={Boolean(state.data)} />
+      <AnalyticsLogs analyticsReady={Boolean(state.data)} />
     </div>
   );
 }

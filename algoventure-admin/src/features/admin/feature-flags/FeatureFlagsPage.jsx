@@ -5,6 +5,18 @@ import { listFeatureFlags, updateFeatureFlag } from "./featureFlagService";
 import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithErrorToast";
 import { ApiFeedback } from "../../../shared/components/ApiFeedback";
 import { AdminPageHeader } from "../AdminPageHeader";
+
+const featureTitles = {
+  adaptive: "Độ khó thích ứng",
+  sandbox: "Thực hành tự do",
+  xp: "Phần thưởng điểm kinh nghiệm",
+  practice: "Chế độ luyện tập",
+  leaderboard: "Bảng xếp hạng",
+  badges: "Thành tích và huy hiệu",
+  offline: "Chế độ ngoại tuyến",
+  bilingual: "Hỗ trợ song ngữ",
+};
+
 const effects = {
   adaptive: ["Gợi ý bài luyện dựa trên kết quả trước đó.", "Recommend practice based on previous performance."],
   sandbox: ["Cho phép mở mô phỏng với dữ liệu tùy chỉnh.", "Open the simulator with custom input."],
@@ -43,30 +55,33 @@ export default function FeatureFlagsPage() {
             <h2 className="mb-3 text-lg font-bold">{text({ Learning: "Học tập", Social: "Cộng đồng", System: "Hệ thống" }[category])}</h2>
             {state.data
               .filter((f) => f.category === category)
-              .map((f) => (
-                <div
-                  className="admin-feature-row flex items-center justify-between gap-4 border-b border-slate-100 py-4 last:border-0"
-                  key={f.id}
-                >
-                  <div>
-                    <h3 className="font-semibold">{f.title}</h3>
-                    <p className="mt-1 text-sm text-slate-500">
-                      {effects[f.id] ? text(...effects[f.id]) : f.description}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={f.enabled}
-                    aria-label={f.title}
-                    disabled={!!updatingFeatureId}
-                    className="admin-feature-switch"
-                    onClick={() => toggle(f)}
+              .map((f) => {
+                const title = text(featureTitles[f.id] ?? f.title, f.title);
+                return (
+                  <div
+                    className="admin-feature-row flex items-center justify-between gap-4 border-b border-slate-100 py-4 last:border-0"
+                    key={f.id}
                   >
-                    <span aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
+                    <div>
+                      <h3 className="font-semibold">{title}</h3>
+                      <p className="mt-1 text-sm text-slate-500">
+                        {effects[f.id] ? text(...effects[f.id]) : f.description}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={f.enabled}
+                      aria-label={title}
+                      disabled={!!updatingFeatureId}
+                      className="admin-feature-switch"
+                      onClick={() => toggle(f)}
+                    >
+                      <span aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })}
           </section>
         ))}
       </div>
