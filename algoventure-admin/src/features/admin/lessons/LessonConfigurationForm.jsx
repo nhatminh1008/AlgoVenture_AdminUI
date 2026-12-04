@@ -47,12 +47,12 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
     if (isSaving) return;
     setIsSaving(true);
     try {
-      const { difficulty, status } = form;
       const { sortOrder, timeLimit, timeLimitsByDifficulty, hintsAllowed, prerequisites } = form.config;
       const submittedOverrides = Object.fromEntries(Object.entries(timeLimitsByDifficulty ?? {})
         .map(([key, value]) => [key, timeLimitValue(value)]));
       const rows = await updateLesson(lesson.id, {
-        difficulty, status,
+        difficulty: lesson.difficulty,
+        status: form.status,
         config: { sortOrder, timeLimit: timeLimitValue(timeLimit), timeLimitsByDifficulty: submittedOverrides, hintsAllowed,
           prerequisites: prerequisites.filter((id) => !required.includes(id)) },
       });
@@ -80,11 +80,6 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
             </div>
           </div>
           <div className="lesson-config-fields">
-            <div>
-              <span id="lesson-name-label" className="field-label">{text("Tên bài học", "Lesson name")}</span>
-              <p className="field" aria-labelledby="lesson-name-label">{lesson.name}</p>
-              <p className="lesson-config-help">{text("Tên bài học chỉ để xem và không thể thay đổi.", "Lesson names are read-only and cannot be changed.")}</p>
-            </div>
             <label>
               <span className="field-label">{text("Trạng thái")}</span>
               <select className="field" value={form.status}
@@ -106,15 +101,6 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
               <span className="field-label">{text("Độ khó")}</span>
               <p className="lesson-config-fixed">{text("Một mức · Dễ", "Single level · Easy")}</p>
             </div>}
-            {lesson.hasDifficultyPresets && !collectionOperations.has(lesson.id) && <label>
-              <span className="field-label">{text("Độ khó mở sẵn", "Initially unlocked difficulty")}</span>
-              <select className="field" value={form.difficulty}
-                onChange={(e) => setForm({ ...form, difficulty: e.target.value })}>
-                {["Easy", "Medium", "Hard"].map((v) => (
-                  <option key={v} value={v}>{text(difficultyLabels[v], v)}</option>
-                ))}
-              </select>
-            </label>}
           </div>
           {lesson.hasHints && <label className="lesson-config-check admin-check-option">
             <input type="checkbox" checked={form.config.hintsAllowed}
