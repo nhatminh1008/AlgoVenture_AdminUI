@@ -2,7 +2,9 @@
 title: AlgoVenture — Conceptual Data Model
 ---
 %% Core business concepts, reconciled with backend schema V73 on 2026-12-04.
-%% User has the role Admin, Instructor or Learner; edge labels qualify the role.
+%% Admin, Instructor and Learner are separate business roles backed by the User account model.
+%% The editable Draw.io diagram also shows two dashed Admin account-management permissions.
+%% These permission links have no data cardinality and are not represented as ER relationships here.
 %% Junction tables are expressed as relationships. Keys and SQL types are omitted.
 %% Template and delivered content are distinct concepts.
 %% Quiz Template is optional for historical quizzes.
@@ -17,32 +19,33 @@ title: AlgoVenture — Conceptual Data Model
 %% remain supporting persistence and are outside this core conceptual view.
 erDiagram
     direction LR
+    "Admin"
 
-    "User" ||--o{ "Classroom" : "teaches (Instructor)"
-    "User" }o--o{ "Classroom" : "enrolls in (Learner)"
+    "Instructor" ||--o{ "Classroom" : "teaches"
+    "Learner" }o--o{ "Classroom" : "enrolls in"
 
-    "User" ||--o{ "Assignment Template" : "authors (Instructor)"
+    "Instructor" ||--o{ "Assignment Template" : "authors"
     "Assignment Template" ||--o{ "Assignment" : "is delivered as"
     "Classroom" ||--o{ "Assignment" : "contains"
     "Assignment Template" }o--|{ "Algorithm Lesson" : "includes"
-    "User" }o--o{ "Assignment" : "receives (Learner)"
+    "Learner" }o--o{ "Assignment" : "receives"
 
-    "User" ||--o{ "Quiz Template" : "authors (Instructor)"
+    "Instructor" ||--o{ "Quiz Template" : "authors"
     "Quiz Template" |o--o{ "Quiz" : "is delivered as"
     "Classroom" ||--o{ "Quiz" : "contains"
-    "User" }o--o{ "Quiz" : "receives (Learner)"
-    "User" ||--o{ "Quiz Attempt" : "submits (Learner)"
+    "Learner" }o--o{ "Quiz" : "receives"
+    "Learner" ||--o{ "Quiz Attempt" : "submits"
     "Quiz" ||--o{ "Quiz Attempt" : "has"
 
-    "User" ||--o{ "Game Challenge" : "receives (Learner)"
+    "Learner" ||--o{ "Game Challenge" : "receives"
     "Algorithm Lesson" ||--o{ "Game Challenge" : "defines"
     "Assignment" |o--o{ "Game Challenge" : "optionally scopes"
-    "User" ||--o{ "Learning Attempt" : "plays (Learner)"
+    "Learner" ||--o{ "Learning Attempt" : "plays"
     "Algorithm Lesson" ||--o{ "Learning Attempt" : "is practiced in"
     "Learning Attempt" ||--o{ "Interaction Event" : "records"
     "Learning Attempt" ||--o{ "Stage Result" : "produces"
 
-    "User" ||--o{ "Lesson Progress" : "has (Learner)"
+    "Learner" ||--o{ "Lesson Progress" : "has"
     "Algorithm Lesson" ||--o{ "Lesson Progress" : "is summarized by"
-    "User" }o--o{ "Achievement" : "earns (Learner)"
-    "User" ||--o{ "Adaptive Recommendation" : "receives (Learner)"
+    "Learner" }o--o{ "Achievement" : "earns"
+    "Learner" ||--o{ "Adaptive Recommendation" : "receives"

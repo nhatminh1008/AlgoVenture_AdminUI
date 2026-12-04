@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { Route } from "react-router-dom";
+import { Navigate, Route } from "react-router-dom";
 import { RequireRole } from "../auth/RequireRole";
 import AdminLayout from "../layouts/AdminLayout";
 
@@ -12,7 +12,6 @@ const pages = {
     default: module.LegacyLessonConfiguration,
   }))),
   SystemAnalyticsPage: lazy(() => import("../features/admin/analytics/SystemAnalyticsPage")),
-  InteractionLogsPage: lazy(() => import("../features/admin/interaction-logs/InteractionLogsPage")),
   FeatureFlagsPage: lazy(() => import("../features/admin/feature-flags/FeatureFlagsPage")),
   PlatformSettingsPage: lazy(() => import("../features/admin/settings/PlatformSettingsPage")),
   AdminClassroomsPage: lazy(() => import("../features/admin/classrooms/AdminClassroomsPage")),
@@ -30,7 +29,7 @@ export const adminRoutes = (
       <Route path="levels" element={<pages.LegacyLessonConfiguration />} />
       <Route path="achievements" element={<pages.AchievementRulesPage />} />
       <Route path="analytics" element={<pages.SystemAnalyticsPage />} />
-      <Route path="interaction-logs" element={<pages.InteractionLogsPage />} />
+      <Route path="interaction-logs" element={<Navigate to="/admin/analytics?tab=interaction" replace />} />
       <Route path="features" element={<pages.FeatureFlagsPage />} />
       <Route path="settings" element={<pages.PlatformSettingsPage />} />
     </Route>

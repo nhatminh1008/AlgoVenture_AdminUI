@@ -8,7 +8,6 @@ import {
   Users,
   BookOpen,
   BarChart2,
-  ListFilter,
   ToggleLeft,
   Settings,
   Trophy,
@@ -43,11 +42,6 @@ const AdminLayout = () => {
       path: "/admin/analytics",
       name: text("Phân tích hệ thống"), group: text("Hệ thống"),
       icon: <BarChart2 size={20} />,
-    },
-    {
-      path: "/admin/interaction-logs",
-      name: text("Nhật ký tương tác", "Interaction logs"), group: text("Hệ thống"),
-      icon: <ListFilter size={20} />,
     },
     {
       path: "/admin/features",

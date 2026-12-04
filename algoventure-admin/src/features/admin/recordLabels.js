@@ -1,7 +1,7 @@
 export const difficultyLabels = { Easy: "Dễ", Medium: "Vừa", Hard: "Khó" };
 export const roleLabels = { admin: "Quản trị viên", instructor: "Giảng viên", learner: "Học viên" };
 export const statusLabels = { Active: "Hoạt động", Publish: "Đã công bố", Unpublished: "Chưa công bố", Draft: "Bản nháp", Suspended: "Tạm khóa", Inactive: "Không hoạt động", Deactive: "Đã vô hiệu hóa", Closed: "Đã đóng" };
-const actionLabels = {
+export const actionLabels = {
   "user.reactivate": ["Kích hoạt lại tài khoản", "Reactivate account"],
   "maintenance.enable": ["Bật bảo trì hệ thống", "Enable maintenance"],
   "maintenance.disable": ["Tắt bảo trì hệ thống", "Disable maintenance"],
