@@ -2,7 +2,8 @@ import { useText } from "../preferences/preferencesContext";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, matchPath, NavLink, useLocation, useMatch } from "react-router-dom";
 import { ChevronRight, LogOut, Menu, X } from "lucide-react";
-import ThemeToggle from "../preferences/ThemeToggle";
+import LanguageToggle from "../preferences/LanguageToggle";
+import ThemeToggle, { ThemeCycleToggle } from "../preferences/ThemeToggle";
 import BrandMark from "../shared/components/BrandMark";
 import "./PortalFrame.css";
 import "./PortalMobile.css";
@@ -26,6 +27,7 @@ export default function PortalFrame({ user, logout, navItems, activePath, pageTi
   const pageName = profileMatch ? text("Hồ sơ của tôi") : pageTitle ?? current.name;
   const initials = user.name?.trim().split(/\s+/).map((part) => part[0]).slice(-2).join("") || "AV";
   const isAdmin = user.role === "admin";
+  const isInstructor = user.role === "instructor";
   function closeMenu() { setMenuOpen(false); }
   function confirmLogout() {
     logoutDialog.current.showModal();
@@ -87,9 +89,9 @@ export default function PortalFrame({ user, logout, navItems, activePath, pageTi
           </div>)}
         </nav>
         <div className="portal-sidebar-bottom">
-          <div className="portal-drawer-preferences">
+          {isAdmin && <div className="portal-drawer-preferences">
             <ThemeToggle />
-          </div>
+          </div>}
           <div className="portal-account">
             <span className="portal-avatar" aria-hidden="true">{initials}</span>
             <div><NavLink to="/profile" title={user.name} onClick={closeMenu}><strong>{user.name}</strong></NavLink></div>
@@ -109,7 +111,8 @@ export default function PortalFrame({ user, logout, navItems, activePath, pageTi
             </div>
           </div>
           <div className="portal-topbar-preferences">
-            <ThemeToggle />
+            {isInstructor ? <ThemeCycleToggle /> : <ThemeToggle />}
+            {isInstructor && <LanguageToggle />}
           </div>
         </header>
         <main id="main-content" className="portal-content" tabIndex={-1}>{children}</main>

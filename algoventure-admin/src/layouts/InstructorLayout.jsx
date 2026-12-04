@@ -8,8 +8,6 @@ import {
   TrendingUp,
   Download,
 } from "lucide-react";
-import { ClassroomProvider } from "../features/instructor/workspace/ClassroomContext";
-import { useClassrooms } from "../features/instructor/workspace/useClassrooms";
 import { instructorActivePath } from "../features/instructor/workspace/useInstructorNavigation";
 import { useInstructorScroll } from "../features/instructor/workspace/useInstructorScroll";
 import PortalFrame from "./PortalFrame";
@@ -52,25 +50,9 @@ const InstructorLayout = () => {
   return (
     <PortalFrame user={user} logout={logout} navItems={navItems} activePath={activePath}
       pageTitle={activePath ? undefined : text("Trang không tồn tại", "Page not found")} className="instructor-shell">
-      <ClassroomProvider>
-        <InstructorContent />
-      </ClassroomProvider>
+      <Outlet />
     </PortalFrame>
   );
 };
-
-function InstructorContent() {
-  const text = useText();
-  const { stateLoadError, refresh } = useClassrooms();
-  return <>
-    {stateLoadError && (
-      <div role="alert" className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-        <span>{text(stateLoadError)}</span>
-        <button className="btn-secondary" type="button" onClick={refresh}>{text("Thử lại")}</button>
-      </div>
-    )}
-    <Outlet />
-  </>;
-}
 
 export default InstructorLayout;

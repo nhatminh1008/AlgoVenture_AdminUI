@@ -21,7 +21,9 @@
 }
 .portal-topbar-navigation { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .portal-topbar-navigation > button { flex-shrink: 0; }
-.portal-topbar-preferences { justify-self: end; }
+.portal-topbar-preferences { display: flex; align-items: center; gap: 12px; justify-self: end; }
+.instructor-shell .portal-topbar-preferences { --topbar-control-height: 38px; }
+.instructor-shell .portal-topbar-preferences .language-toggle { height: var(--topbar-control-height); }
 .portal-topbar-preferences .preference-toggle button { min-height: 30px; }
 .portal-breadcrumb { display: flex; align-items: center; gap: 12px; min-width: 0; font-size: 14px; color: var(--portal-muted); }
 .portal-breadcrumb > :is(a, span, svg) { flex-shrink: 0; white-space: nowrap; }

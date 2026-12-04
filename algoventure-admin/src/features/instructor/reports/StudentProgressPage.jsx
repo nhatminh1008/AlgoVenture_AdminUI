@@ -176,15 +176,14 @@ function ProgressTable({ rows, kind, workId, pagination, tableSearch }) {
       render: (student) => student.nextDue ? <time dateTime={student.nextDue}>{reportDate(student.nextDue)}</time> : "—",
     });
     const overdueTitles = {
-      assignments: text("Bộ thử thách quá hạn", "Overdue challenge sets"),
+      assignments: text("Mục thực hành quá hạn", "Overdue practice items"),
       quizzes: text("Quiz quá hạn", "Overdue quizzes"),
     };
     columns.push({
       key: "overdue", title: overdueTitles[kind] ?? text("Bài quá hạn"),
-      render: ({ overdueAssignments, overdueQuizzes }) => {
-        let count = 0;
-        if (kind === "assignments") count += overdueAssignments;
-        if (kind === "quizzes") count += overdueQuizzes;
+      render: ({ overduePracticeItems, overdueQuizzes }) => {
+        const count = kind === "assignments" ? overduePracticeItems : overdueQuizzes;
+        if (count == null) return "—";
         return count > 0 ? <span className="progress-overdue"><AlertCircle size={15} aria-hidden="true" />{count}</span> : 0;
       },
     });

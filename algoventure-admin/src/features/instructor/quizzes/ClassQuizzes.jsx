@@ -68,15 +68,15 @@ export default function ClassQuizzes({ classId }) {
   ];
   return (
     <div className="space-y-4">
-      <div className="instructor-section-actions flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold">{text("Bộ câu hỏi trắc nghiệm")} ({rows.length})</h2>
-        {classroom && !classroom.archivedAt && <ClassWorkArchiveFilter controls={controls} />}
-        {addQuizPath && (
-          <InstructorLink className="btn-primary" to={addQuizPath}>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="w-full font-semibold sm:w-auto">{text("Bộ câu hỏi trắc nghiệm")} ({rows.length})</h2>
+        {classroom && !classroom.archivedAt && <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3">
+          {addQuizPath && <InstructorLink className="btn-primary" to={addQuizPath}>
             <Plus size={17} aria-hidden="true" />
             {text("Giao quiz", "Assign quiz")}
-          </InstructorLink>
-        )}
+          </InstructorLink>}
+          <ClassWorkArchiveFilter controls={controls} />
+        </div>}
       </div>
       <div className="panel overflow-hidden">
         <RecordTable

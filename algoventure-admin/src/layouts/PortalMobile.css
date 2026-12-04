@@ -20,14 +20,27 @@
     position: sticky;
     top: 0;
     z-index: 20;
-    grid-template-columns: minmax(0, 1fr);
     min-height: 60px;
     padding: env(safe-area-inset-top) 14px 0;
     gap: 10px;
   }
 
-  .portal-frame .portal-topbar-preferences {
+  .admin-shell .portal-topbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-shell .portal-topbar-preferences {
     display: none;
+  }
+
+  .instructor-shell .portal-topbar-preferences {
+    --topbar-control-height: 52px;
+    gap: 8px;
+  }
+
+  .instructor-shell .portal-topbar-preferences .preference-toggle button {
+    min-width: 44px;
+    min-height: 44px;
   }
 
   .portal-frame .portal-topbar-navigation {

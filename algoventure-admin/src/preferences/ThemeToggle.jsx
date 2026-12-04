@@ -1,3 +1,4 @@
+import { Monitor, Moon, Sun } from "lucide-react";
 import { usePreferences, useText } from "./preferencesContext";
 import "./ThemeToggle.css";
 
@@ -18,4 +19,27 @@ export default function ThemeToggle() {
       </span>
     </button>
   );
+}
+
+export function ThemeCycleToggle() {
+  const { themePreference, setTheme } = usePreferences();
+  const text = useText();
+  const modes = [
+    { value: "light", label: text("Sáng", "Light"), icon: Sun },
+    { value: "dark", label: text("Tối", "Dark"), icon: Moon },
+    { value: null, label: text("Tự động", "Auto"), icon: Monitor },
+  ];
+  const index = modes.findIndex(({ value }) => value === themePreference);
+  const current = modes[index] ?? modes[2];
+  const next = modes[(index + 1) % modes.length];
+  const Icon = current.icon;
+  const label = text(
+    `Chế độ màu: ${current.label}. Chuyển sang ${next.label}.`,
+    `Color mode: ${current.label}. Switch to ${next.label}.`,
+  );
+
+  return <button type="button" className="theme-cycle-toggle" aria-label={label} title={label}
+    onClick={() => setTheme(next.value)}>
+    <Icon size={20} aria-hidden="true" />
+  </button>;
 }

@@ -113,7 +113,7 @@ export default function InstructorQuizzesPage() {
 
   function matchingTable() {
     if (!filtered.length) return <p className="p-8 text-center text-sm text-portal-muted">
-      {search ? text("Không tìm thấy bộ câu hỏi") : text("Chưa có bộ câu hỏi")}
+      {search ? text("Không có quiz phù hợp.") : text("Chưa có bộ câu hỏi")}
     </p>;
     return <>
       <RecordTable label={text("Thư viện quiz", "Quiz library")} columns={columns} rows={pagination.items} />
