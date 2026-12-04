@@ -11,6 +11,22 @@
   border-radius: 999px;
 }
 
+.theme-cycle-toggle {
+  display: grid;
+  place-items: center;
+  height: var(--topbar-control-height);
+  aspect-ratio: 1;
+  border: 1px solid var(--portal-line);
+  border-radius: 9px;
+  background: var(--portal-surface);
+  color: var(--portal-ink);
+  cursor: pointer;
+}
+
+.theme-cycle-toggle:hover {
+  background: var(--portal-lavender);
+}
+
 .theme-switch-sky {
   position: relative;
   display: block;

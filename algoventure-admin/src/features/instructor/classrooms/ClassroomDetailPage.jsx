@@ -81,14 +81,14 @@ export default function ClassroomDetailPage() {
         {tab === "quizzes" && <ClassQuizzes key={classId} classId={classId} />}
         {tab === "assignments" && (
           <div className="space-y-4">
-            <div className="instructor-section-actions flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-semibold">{text("Bộ thử thách")} ({sets.length})</h2>
-              {!classroom.archivedAt && <>
-                <ClassWorkArchiveFilter controls={setsControls} />
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="w-full font-semibold sm:w-auto">{text("Bộ thử thách")} ({sets.length})</h2>
+              {!classroom.archivedAt && <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3">
                 {!showArchived && <InstructorLink className="btn-primary" to={`/instructor/classes/${classId}/assign`}>
                   <Plus size={17} />{text("Giao bài")}
                 </InstructorLink>}
-              </>}
+                <ClassWorkArchiveFilter controls={setsControls} />
+              </div>}
             </div>
             <AssignmentDeliveryTable pagination={setsPage} classroom={classroom}
               emptyMessage={showArchived ? text("Chưa có bộ thử thách đã lưu trữ.", "No archived challenge sets.")

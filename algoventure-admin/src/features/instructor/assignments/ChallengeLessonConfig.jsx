@@ -62,7 +62,7 @@ export default function ChallengeLessonConfig({ id, name, config, sortPolicy, st
           <option value="descending">{text("Giảm dần (lớn đến nhỏ)", "Descending (large to small)")}</option>
         </select>
       </label>}
-      {hasStartingValues && <label className="block"><span className="field-label">{text("Chuỗi số ban đầu")}</span><input className="field" value={Array.isArray(config.input) ? config.input.join(", ") : config.input ?? ""} placeholder="VD: 8, 3, 6, 2, 5"
+      {hasStartingValues && <label className="block"><span className="field-label">{text("Chuỗi số ban đầu")}</span><input className="field" value={Array.isArray(config.input) ? config.input.join(", ") : config.input ?? ""} placeholder={text("VD: 8, 3, 6, 2, 5", "e.g. 8, 3, 6, 2, 5")}
         aria-invalid={inputError ? true : undefined}
         aria-describedby={inputError ? `${inputErrorId} ${inputHintId}` : inputHintId}
         onChange={(event) => {
