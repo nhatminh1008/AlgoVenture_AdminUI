@@ -11,21 +11,17 @@ import { AdminPageHeader } from "../AdminPageHeader";
 import AdminConfirmDialog from "../AdminConfirmDialog";
 import { vietnamTimeZone } from "../../../shared/timeZone.js";
 
-const topics = [["array", "Array"], ["linked", "Linked List"], ["stack", "Stack"], ["queue", "Queue"], ["tree", "Tree"], ["graph", "Graph"]];
-
 export default function PlatformSettingsPage() {
   const text = useText();
   const locale = useLocale();
   const toast = useActionToast();
   const state = useApiDataWithErrorToast(getPlatformSettings, null);
   const [draft, setDraft] = useState(null);
-  const [topicDraft, setTopicDraft] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const current = state.data?.maintenanceState ?? {enabled: state.data?.maintenance};
   const values = draft ?? {reason: current.reason ?? "", end: current.enabled ? maintenanceLocalTime(current.estimatedEndAt) : ""};
-  const names = topicDraft ?? state.data?.topicNames ?? {};
   const at = (value) => value ? new Date(value).toLocaleString(locale, {timeZone: vietnamTimeZone}) : text("Chưa có", "Not recorded");
 
   function requestMaintenance(enabled) {
@@ -49,17 +45,6 @@ export default function PlatformSettingsPage() {
       if (failure.fields) setConfirmation(null);
       toast(failure.message, true);
     } finally { setIsSubmitting(false); }
-  }
-  async function saveTopics(event) {
-    event.preventDefault();
-    if (isSubmitting) return;
-    setIsSubmitting(true);
-    try {
-      state.setData(await updatePlatformSettings({topicNames: names}));
-      setTopicDraft(null);
-      toast(text("Đã lưu tên nhóm bài.", "Topic names saved."));
-    } catch (failure) { toast(failure.message, true); }
-    finally { setIsSubmitting(false); }
   }
   async function download() {
     if (isSubmitting) return;
@@ -101,16 +86,6 @@ export default function PlatformSettingsPage() {
         {current.enabled && <button type="button" className="btn-secondary" disabled={isSubmitting} onClick={() => requestMaintenance(true)}>
           {text("Cập nhật thông tin bảo trì", "Update maintenance details")}</button>}
       </section>
-      <form onSubmit={saveTopics} className="admin-form panel space-y-5 p-6">
-        <fieldset className="grid gap-4 sm:grid-cols-2" disabled={isSubmitting}>
-          <legend className="field-label">{text("Tên nhóm bài trong Unity", "Unity topic names")}</legend>
-          {topics.map(([id, name]) => <label key={id}><span className="field-label">{name}</span>
-            <input className="field" maxLength={100} placeholder={name} value={names[id] ?? ""} onChange={(event) => {
-              const next = {...names, [id]: event.target.value}; if (!event.target.value.trim()) delete next[id]; setTopicDraft(next);
-            }} /></label>)}
-        </fieldset>
-        <button className="btn-primary" disabled={isSubmitting}>{text("Lưu tên nhóm bài", "Save topic names")}</button>
-      </form>
       <button type="button" className="btn-secondary" disabled={isSubmitting} onClick={download}>{text("Xuất dữ liệu portal (JSON)")}</button>
     </>}
     {confirmation && <AdminConfirmDialog title={confirmation.maintenance ? text("Xác nhận bảo trì", "Confirm maintenance") : text("Tắt bảo trì", "Disable maintenance")}
