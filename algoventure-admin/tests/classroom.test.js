@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createCurriculum } from "../src/shared/curriculum/curriculumCatalog.js";
 import { english } from "../src/preferences/english.js";
+import { filterStudents } from "../src/features/instructor/reports/filterStudents.js";
 import {
   csvCell,
   exportStudentRows,
@@ -63,4 +64,29 @@ test("CSV translates the headers and retains the original student and class data
   const [header, row] = exportStudentRows(rows, classes, (label) => english[label] ?? label).split("\r\n");
   assert.equal(header, '\uFEFF"Full name","Email","Class","Quiz score / 100","Quizzes submitted","Practice items completed","Practice items assigned","Progress (%)"');
   assert.equal(row, exportStudentRows(rows, classes).split("\r\n")[1]);
+});
+
+test("progress search matches Vietnamese names and emails and keeps duplicate enrollments", () => {
+  const an = { name: "Nguyễn An", email: "an@example.test", classId: "a" };
+  const secondEnrollment = { ...an, classId: "b" };
+  const rows = [an, { name: "Nguyễn Bình", email: "binh@example.test", classId: "a" }, secondEnrollment];
+
+  assert.deepEqual(filterStudents(rows, "  NGUYỄN AN  "), [an, secondEnrollment]);
+  assert.deepEqual(filterStudents(rows, "AN@EXAMPLE.TEST"), [an, secondEnrollment]);
+  assert.deepEqual(filterStudents(rows, "missing@example.test"), []);
+  assert.deepEqual(filterStudents(rows, "  "), rows);
+});
+
+test("CSV preserves a scored zero, a missing score and the class of each enrollment", () => {
+  const learner = { name: "An", email: "an@example.test", completedLessons: 0, assignedLessons: 1, progressPercent: 0 };
+  const rows = [
+    { ...learner, classId: "a", score: 0, quizzesSubmitted: 1 },
+    { ...learner, classId: "b", score: null, quizzesSubmitted: 0 },
+  ];
+  const classes = [{ id: "b", name: "Lớp B" }, { id: "a", name: "Lớp A" }];
+
+  assert.deepEqual(exportStudentRows(rows, classes).split("\r\n").slice(1), [
+    '"An","an@example.test","Lớp A","0","1","0","1","0"',
+    '"An","an@example.test","Lớp B","","0","0","1","0"',
+  ]);
 });
