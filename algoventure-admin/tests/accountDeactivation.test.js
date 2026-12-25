@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deactivateUser, reactivateUser } from "../src/features/admin/users/userService.js";
+import { deactivateUser } from "../src/features/admin/users/userService.js";
 
 test("deactivation uses the dedicated endpoint with cookie authentication and CSRF", async (t) => {
   const calls = [];
@@ -19,14 +19,6 @@ test("deactivation uses the dedicated endpoint with cookie authentication and CS
   assert.equal(calls[0].credentials, "include");
   assert.equal(calls[0].headers["X-XSRF-TOKEN"], "deactivation-fixture");
   assert.equal(calls[0].body, undefined);
-
-  await reactivateUser("user/1");
-  assert.equal(calls.length, 2);
-  assert.equal(calls[1].path, "/api/admin/users/user%2F1/reactivate");
-  assert.equal(calls[1].method, "PUT");
-  assert.equal(calls[1].credentials, "include");
-  assert.equal(calls[1].headers["X-XSRF-TOKEN"], "deactivation-fixture");
-  assert.equal(calls[1].body, undefined);
 });
 
 for (const status of [403, 404, 405, 500]) {

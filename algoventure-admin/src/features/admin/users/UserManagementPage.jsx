@@ -71,10 +71,10 @@ export default function UserManagementPage() {
       setAccessChange(null);
       await state.refresh();
       toast(reactivate
-        ? text("Đã kích hoạt lại. Người dùng cần đăng nhập lại và sẽ thấy thông báo trong game.",
-          "Account reactivated. The user must sign in again to see the in-game notice.")
-        : text("Đã vô hiệu hóa tài khoản và thu hồi các phiên đăng nhập. Tiến độ đã lưu được giữ nguyên.",
-          "Account deactivated and sessions revoked. Saved progress is retained."));
+        ? text("Đã kích hoạt lại tài khoản. Người dùng có thể đăng nhập bằng mật khẩu hiện tại; dữ liệu được giữ nguyên.",
+          "Account reactivated. The user can sign in with their existing password; all saved data is retained.")
+        : text("Đã vô hiệu hóa tài khoản. Dữ liệu và lịch sử học tập được giữ lại.",
+          "Account deactivated. Learning data and history are retained."));
     } catch (failure) { toast(failure.message, true); }
     finally { setIsSaving(false); }
   }
@@ -117,12 +117,10 @@ export default function UserManagementPage() {
         busy={isSaving} onConfirm={changeAccess} onClose={() => { if (!isSaving) setAccessChange(null); }}>
         <p className="font-semibold break-all">{accessChange.account.name} · {accessChange.account.email}</p>
         <p>{accessChange.reactivate
-          ? text("Người dùng có thể đăng nhập lại bằng mật khẩu hiện tại. Phiên cũ vẫn hết hiệu lực. Game sẽ hiển thị thông báo sau khi đăng nhập.",
-            "The user can sign in again with their existing password. Old sessions stay revoked. The game will show a notice after sign-in.")
-          : text("Người dùng sẽ bị đăng xuất trên mọi thiết bị và không thể đăng nhập cho đến khi được kích hoạt lại. Tiến độ và dữ liệu đã lưu được giữ nguyên.",
-            "The user will be signed out on all devices and cannot sign in until reactivated. Saved progress and data are retained.")}</p>
-        <p>{text("Hệ thống sẽ xếp hàng gửi email thông báo khi trạng thái thay đổi.",
-          "The system will queue a notification email when the status changes.")}</p>
+          ? text("Người dùng có thể đăng nhập lại bằng mật khẩu hiện tại. Email, tên đăng nhập, vai trò, điểm, tiến độ và thành tựu được giữ nguyên.",
+            "The user can sign in again with their existing password. Email, username, role, scores, progress and achievements are retained.")
+          : text("Người dùng sẽ bị đăng xuất và không thể đăng nhập. Hệ thống gửi email thông báo sau khi vô hiệu hóa thành công; dữ liệu, điểm và lịch sử học tập được giữ nguyên.",
+            "The user will be signed out and unable to sign in. An email notification is sent after successful deactivation; saved data, scores and learning history are retained.")}</p>
       </AdminConfirmDialog>}
       <UserList
         rows={rows}
