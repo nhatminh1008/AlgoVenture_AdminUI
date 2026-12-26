@@ -49,3 +49,11 @@ jobs:
           name: algoventure-admin-${{ github.sha }}
           path: algoventure-admin/dist/
           if-no-files-found: error
+
+  deploy:
+    needs: test-and-build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    permissions:
+      contents: read
+      id-token: write
+    uses: nhatminh1008/AlgoVenture_Backend/.github/workflows/deploy.yml@main
