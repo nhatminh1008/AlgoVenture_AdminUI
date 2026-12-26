@@ -25,7 +25,7 @@ export default function StudentPracticeHistoryPage() {
   const controls = useInstructorParams("attemptPage");
   const { page } = controls;
   const path = practiceHistoryPath(studentAssignmentPath(classId, enrollmentId, assignmentId), lessonId);
-  const request = useApiDataWithErrorToast(useCallback(() => getPracticeHistory(path, page), [path, page]), null);
+  const request = useApiDataWithErrorToast(useCallback((signal) => getPracticeHistory(path, page, signal), [path, page]), null);
   const title = text("Lịch sử lượt làm", "Attempt history");
   const columns = [
     { key: "time", title: text("Ghi nhận lúc (UTC+7)", "Recorded at (UTC+7)"), layout: "primary", render: row => reportTime(row.receivedAt) },

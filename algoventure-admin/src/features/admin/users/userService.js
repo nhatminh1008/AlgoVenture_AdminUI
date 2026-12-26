@@ -1,7 +1,7 @@
 import { api } from "../../../api/apiClient.js";
 
-export function listUsers() {
-  return api("/admin/users");
+export function listUsers(signal) {
+  return api("/admin/users", { signal });
 }
 
 function profileFields({ dateOfBirth, phone, address }) {

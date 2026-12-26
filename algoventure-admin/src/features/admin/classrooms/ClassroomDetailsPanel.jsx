@@ -12,8 +12,8 @@ import RecordBadge from "../RecordBadge";
 export default function ClassroomDetailsPanel({ classroom, onClose }) {
   const text = useText();
   const { id: classroomId } = classroom;
-  const loadMembers = useCallback(() => listClassroomMembers(classroomId), [classroomId]);
-  const loadChallengeSets = useCallback(() => listClassroomChallengeSets(classroomId), [classroomId]);
+  const loadMembers = useCallback((signal) => listClassroomMembers(classroomId, signal), [classroomId]);
+  const loadChallengeSets = useCallback((signal) => listClassroomChallengeSets(classroomId, signal), [classroomId]);
   const members = useApiDataWithErrorToast(loadMembers, []);
   const challengeSets = useApiDataWithErrorToast(loadChallengeSets, []);
   const membersPage = usePagination(members.data, classroomId);

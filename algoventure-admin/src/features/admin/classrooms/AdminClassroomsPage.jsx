@@ -1,13 +1,11 @@
 import { useActionToast } from "../../../shared/components/useActionToast";
 import { useText } from "../../../preferences/preferencesContext";
 import Pagination from "../../../shared/components/Pagination";
-import { usePagination } from "../../../shared/hooks/usePagination";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Lock, LockOpen, Users } from "lucide-react";
 import { listClassrooms, setClassroomLocked } from "./adminClassroomService";
 import AdminConfirmDialog from "../AdminConfirmDialog";
 import ClassroomDetailsPanel from "./ClassroomDetailsPanel";
-import { listUsers } from "../users/userService";
 import { AdminPageHeader } from "../AdminPageHeader";
 import RecordTable from "../../../shared/components/RecordTable";
 import { ApiFeedback } from "../../../shared/components/ApiFeedback";
@@ -17,13 +15,13 @@ import { getLevel } from "../../../shared/curriculum/curriculumCatalog";
 export default function AdminClassroomsPage() {
   const text = useText();
   const toast = useActionToast();
-  const classes = useApiDataWithErrorToast(listClassrooms, []);
-  const users = useApiDataWithErrorToast(listUsers, []);
+  const [page, setPage] = useState(0);
+  const loadPage = useCallback((signal) => listClassrooms(page, signal), [page]);
+  const classes = useApiDataWithErrorToast(loadPage, null);
   const [selectedClassId, setSelectedClassId] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
-  const usersById = new Map(users.data.map((user) => [user.id, user]));
-  const selected = classes.data.find(({ id }) => id === selectedClassId);
+  const selected = classes.data?.items.find(({ id }) => id === selectedClassId);
 
   async function changeLock() {
     if (isSubmitting || !confirmation) return;
@@ -33,7 +31,12 @@ export default function AdminClassroomsPage() {
     try {
       const updated = await setClassroomLocked(classroom.id, locked);
       setConfirmation(null);
-      classes.setData((rows) => rows.map((row) => row.id === updated.id ? updated : row));
+      classes.setData((data) => ({
+        ...data,
+        items: data.items.map((row) => row.id === updated.id
+          ? { ...updated, instructorName: row.instructorName }
+          : row),
+      }));
       toast(locked ? text("Đã lưu trữ lớp học.", "Classroom archived.") : text("Đã khôi phục lớp học.", "Classroom restored."));
     } catch (failure) {
       toast(failure.message, true);
@@ -42,7 +45,6 @@ export default function AdminClassroomsPage() {
     }
   }
 
-  const pagination = usePagination(classes.data, undefined);
   const columns = [
     {
       key: "name", title: text("Lớp học"), layout: "primary",
@@ -54,7 +56,7 @@ export default function AdminClassroomsPage() {
     { key: "level", title: text("Cấp độ"), render: (classroom) => text(getLevel(classroom.level)?.label ?? classroom.level) },
     {
       key: "instructor", title: text("Giảng viên"),
-      render: (classroom) => usersById.get(classroom.instructorId)?.name ?? text("Giảng viên chưa xác định", "Unknown instructor"),
+      render: (classroom) => classroom.instructorName ?? text("Giảng viên chưa xác định", "Unknown instructor"),
     },
     {
       key: "actions", title: text("Thao tác"), layout: "actions",
@@ -78,12 +80,11 @@ export default function AdminClassroomsPage() {
     <div className="mx-auto max-w-6xl">
       <AdminPageHeader title="Classroom Management" />
       <ApiFeedback state={classes} />
-      <ApiFeedback state={users} />
-      {!classes.loading && !classes.error && (
+      {classes.data && !classes.loading && !classes.error && (
         <div className="panel overflow-hidden">
-          <RecordTable label={text("Lớp học")} columns={columns} rows={pagination.items}
+          <RecordTable label={text("Lớp học")} columns={columns} rows={classes.data.items}
             emptyMessage={text("Chưa có lớp học.")} />
-          <Pagination pagination={pagination} />
+          <Pagination pagination={{ ...classes.data, setPage }} />
         </div>
       )}
       {confirmation && <AdminConfirmDialog

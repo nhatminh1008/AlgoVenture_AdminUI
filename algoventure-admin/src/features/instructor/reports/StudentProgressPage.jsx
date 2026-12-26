@@ -43,7 +43,7 @@ export default function StudentProgressPage() {
     if (workId && !selected) update({ workId: "" }, ["studentPage"]);
   }, [workId, selected, update]);
 
-  const pagination = usePagination(filterStudents(scope.rows, query), scope.selected, controls);
+  const pagination = usePagination(selected ? [] : filterStudents(scope.rows, query), scope.selected, controls);
   const tableSearch = params.toString();
   return <div className="mx-auto max-w-6xl">
     <InstructorBackLink />
@@ -111,7 +111,7 @@ function WorkRows({ work, kind, page, setPage, query, tableSearch }) {
   const text = useText();
   const { classId, id } = work;
   const getResults = kind === "quizzes" ? getQuizResults : getAssignmentResults;
-  const request = useApiDataWithErrorToast(useCallback(() => getResults(classId, id, page, query),
+  const request = useApiDataWithErrorToast(useCallback((signal) => getResults(classId, id, page, query, signal),
     [getResults, classId, id, page, query]), null);
   return <ReportLoad request={request}>{(data) => <>
     <ProgressTable rows={data.items.map(({ student, assignment, quiz }) => ({

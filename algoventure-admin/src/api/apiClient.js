@@ -2,6 +2,7 @@ let csrfRequest;
 let sessionVersion = 0;
 let expiredSessionVersion;
 let currentAccountKey = null;
+const pendingReads = new Map();
 
 export function accountSessionKey(account) {
   return account ? `${account.role}:${account.id}` : null;
@@ -9,6 +10,7 @@ export function accountSessionKey(account) {
 
 function resetSession(accountKey = null) {
   sessionVersion++;
+  pendingReads.clear();
   currentAccountKey = accountKey;
   csrfRequest = undefined;
 }
@@ -16,6 +18,17 @@ function resetSession(accountKey = null) {
 export function invalidatePortalSession() {
   expiredSessionVersion = undefined;
   resetSession();
+}
+
+// Share only concurrent reads. Never retain a completed response or join a
+// request from a previous session or one started before a successful write.
+export function sharedRead(path) {
+  if (pendingReads.has(path)) return pendingReads.get(path);
+  const pending = api(path).finally(() => {
+    if (pendingReads.get(path) === pending) pendingReads.delete(path);
+  });
+  pendingReads.set(path, pending);
+  return pending;
 }
 
 function getCsrfToken() {
@@ -60,7 +73,8 @@ export async function api(path, options = {}) {
       body:
         options.body && !isForm ? JSON.stringify(options.body) : options.body,
     });
-  } catch {
+  } catch (error) {
+    if (error?.name === "AbortError") throw error;
     throw new Error(
       "Không kết nối được backend. Hãy kiểm tra dịch vụ Spring Boot.",
     );
@@ -87,6 +101,7 @@ export async function api(path, options = {}) {
     failure.fields = error.errors || undefined;
     throw failure;
   }
+  if (isWrite && version === sessionVersion) pendingReads.clear();
   const result = response.status === 204 ? null : await (options.download ? response.blob() : response.json());
   if (path === "/auth/login" || path === "/auth/logout") {
     expiredSessionVersion = undefined;

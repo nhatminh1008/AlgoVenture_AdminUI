@@ -30,9 +30,9 @@ function isOverduePracticeItem(item) {
   return !item.completedAt && item.status !== "COMPLETED" && item.status !== "TIMED_OUT";
 }
 
-async function loadPracticeDetails(path, assignments) {
+async function loadPracticeDetails(path, assignments, signal) {
   const details = await Promise.all(assignments.map(({ id }) =>
-    getStudentAssignment(`${path}/assignments/${encodeURIComponent(id)}`)));
+    getStudentAssignment(`${path}/assignments/${encodeURIComponent(id)}`, signal)));
   return Object.fromEntries(details.map(({ assignment, items }) => [assignment.id, items]));
 }
 
@@ -46,7 +46,7 @@ function StudentProgressDetail({ classId, enrollmentId }) {
   const { classes } = useClassrooms();
   const path = studentProgressPath(classId, enrollmentId);
   const quizId = useInstructorParams().params.get("quizId");
-  const request = useApiDataWithErrorToast(useCallback(() => getStudentProgress(path, quizId), [path, quizId]), null);
+  const request = useApiDataWithErrorToast(useCallback((signal) => getStudentProgress(path, quizId, signal), [path, quizId]), null);
   const report = request.data;
   return <div className="progress-detail mx-auto max-w-6xl">
     <StudentReportHeader classId={classId}
@@ -69,8 +69,8 @@ function StudentReport({ report, path }) {
   const overdueAssignments = useMemo(() =>
     report.assignments.filter((record) => matches(record, "overdue")), [report.assignments]);
   const needsOverdueDetails = !report.assignmentItems && overdueAssignments.length > 0;
-  const overdueDetails = useApiDataWithErrorToast(useCallback(() =>
-    needsOverdueDetails ? loadPracticeDetails(path, overdueAssignments) : null,
+  const overdueDetails = useApiDataWithErrorToast(useCallback((signal) =>
+    needsOverdueDetails ? loadPracticeDetails(path, overdueAssignments, signal) : null,
   [needsOverdueDetails, overdueAssignments, path]), null);
   const practiceDetails = report.assignmentItems ?? overdueDetails.data;
   const overdueItems = Object.fromEntries(overdueAssignments.map(({ id }) =>
@@ -176,8 +176,8 @@ function AssignmentPracticeTable({ assignments, assignmentItems, path, filter, a
   const reportTime = useReportTime();
   const { lessonName } = useClassrooms();
   const needsPracticeDetails = !assignmentItems && assignments.length > 0;
-  const request = useApiDataWithErrorToast(useCallback(() =>
-    needsPracticeDetails ? loadPracticeDetails(path, assignments) : null,
+  const request = useApiDataWithErrorToast(useCallback((signal) =>
+    needsPracticeDetails ? loadPracticeDetails(path, assignments, signal) : null,
   [assignments, needsPracticeDetails, path]), null);
 
   const columns = [
@@ -228,7 +228,7 @@ function StudentAssignment({ classId, enrollmentId, assignmentId }) {
   const text = useText();
   const { classes, lessonName } = useClassrooms();
   const assignmentPath = studentAssignmentPath(classId, enrollmentId, assignmentId);
-  const request = useApiDataWithErrorToast(useCallback(() => getStudentAssignment(assignmentPath), [assignmentPath]), null);
+  const request = useApiDataWithErrorToast(useCallback((signal) => getStudentAssignment(assignmentPath, signal), [assignmentPath]), null);
   const data = request.data;
   const columns = [
     { key: "item", title: text("Mục thực hành"), layout: "primary", render: item => <strong>

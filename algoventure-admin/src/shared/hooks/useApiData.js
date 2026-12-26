@@ -7,22 +7,26 @@ function stateFor(query, source, initialData) {
 export function useApiData(loadData, initial, onError) {
   const [initialData] = useState(() => initial);
   const [query, setQuery] = useState(null);
-  const active = useRef({ source: null, requestId: 0 });
+  const active = useRef({ source: null, controller: null });
 
   const refresh = useCallback(async () => {
     const request = active.current;
     if (request.source !== loadData) return;
-    const id = ++request.requestId;
+    request.controller?.abort();
+    const controller = new AbortController();
+    request.controller = controller;
     setQuery((previous) => ({ ...stateFor(previous, loadData, initialData), loading: true }));
     try {
-      const data = await loadData();
-      if (id === request.requestId) setQuery({ source: loadData, data, error: "", loading: false });
+      const data = await loadData(controller.signal);
+      if (!controller.signal.aborted) setQuery({ source: loadData, data, error: "", loading: false });
     } catch (failure) {
-      if (id === request.requestId) {
+      if (!controller.signal.aborted) {
         const error = failure.message;
         setQuery((previous) => ({ ...stateFor(previous, loadData, initialData), error, loading: false }));
         onError?.(error);
       }
+    } finally {
+      if (request.controller === controller) request.controller = null;
     }
   }, [loadData, initialData, onError]);
 
@@ -30,7 +34,7 @@ export function useApiData(loadData, initial, onError) {
     const request = active.current;
     if (request.source !== loadData) return;
     // A successful write supersedes any read already in flight.
-    request.requestId++;
+    request.controller?.abort();
     setQuery((previous) => ({
       source: loadData,
       data: typeof value === "function" ? value(stateFor(previous, loadData, initialData).data) : value,
@@ -50,7 +54,7 @@ export function useApiData(loadData, initial, onError) {
     return () => {
       mounted = false;
       request.source = null;
-      request.requestId++;
+      request.controller?.abort();
     };
   }, [loadData, refresh]);
 

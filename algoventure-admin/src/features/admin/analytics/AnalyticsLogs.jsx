@@ -135,7 +135,7 @@ export default function AnalyticsLogs({ analyticsReady }) {
   const [filters, setFilters] = useState(emptyFilter);
   const [page, setPage] = useState(0);
   const { query, kind, fromDate, toDate } = filters;
-  const load = useCallback(() => getAdminAuditLog(page, { query, kind, fromDate, toDate }), [page, query, kind, fromDate, toDate]);
+  const load = useCallback((signal) => getAdminAuditLog(page, { query, kind, fromDate, toDate }, signal), [page, query, kind, fromDate, toDate]);
   const state = useApiData(load, null);
   const title = text("Hoạt động", "Activity");
 

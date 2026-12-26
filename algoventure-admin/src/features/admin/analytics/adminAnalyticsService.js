@@ -1,15 +1,15 @@
 import { api } from "../../../api/apiClient.js";
 import { actionLabels } from "../recordLabels.js";
 
-export function getAdminAnalytics() {
-  return api("/admin/analytics");
+export function getAdminAnalytics(signal) {
+  return api("/admin/analytics", { signal });
 }
 
 function fold(text) {
   return text.toLowerCase().normalize("NFD").replace(/\p{M}+/gu, "").replaceAll("đ", "d");
 }
 
-export function getAdminAuditLog(page, { query, kind, fromDate, toDate }) {
+export function getAdminAuditLog(page, { query, kind, fromDate, toDate }, signal) {
   const params = new URLSearchParams({ page: String(page), size: "10" });
   if (fromDate) params.set("fromDate", fromDate);
   if (toDate) params.set("toDate", toDate);
@@ -23,5 +23,5 @@ export function getAdminAuditLog(page, { query, kind, fromDate, toDate }) {
       }
     }
   }
-  return api(`/admin/audit-logs?${params}`);
+  return api(`/admin/audit-logs?${params}`, { signal });
 }

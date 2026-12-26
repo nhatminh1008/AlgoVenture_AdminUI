@@ -1,10 +1,10 @@
-import { api } from "../../../api/apiClient.js";
+import { api, sharedRead } from "../../../api/apiClient.js";
 
 export async function getInstructorState() {
   const [state, topics, assignmentTemplates] = await Promise.all([
-    api("/instructor/state"),
-    api("/instructor/curriculum"),
-    api("/instructor/assignment-templates"),
+    sharedRead("/instructor/state"),
+    sharedRead("/instructor/curriculum"),
+    sharedRead("/instructor/assignment-templates"),
   ]);
   return { ...state, topics, assignmentTemplates };
 }

@@ -4,6 +4,7 @@ import { ClassroomContext } from "./useClassrooms";
 import { useAuth } from "../../../auth/useAuth";
 import { createCurriculum } from "../../../shared/curriculum/curriculumCatalog";
 import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithErrorToast";
+import { watchWorkspaceFocus } from "./watchWorkspaceFocus";
 import {
   addQuizRecipients,
   closeQuiz,
@@ -24,10 +25,7 @@ export function ClassroomProvider({ children }) {
   const { data, setData, error: stateLoadError, refresh } = useApiDataWithErrorToast(getInstructorState, null);
   const topics = data?.topics;
   const curriculum = useMemo(() => topics && createCurriculum(topics), [topics]);
-  useEffect(() => {
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [refresh]);
+  useEffect(() => watchWorkspaceFocus(refresh), [refresh]);
   async function save(collection, saveRecord, values, id) {
     const result = await saveRecord(values, id);
     setData((previous) => {
