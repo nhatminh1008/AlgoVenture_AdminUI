@@ -1,3 +1,5 @@
+import { createContext, useContext, useEffect, useReducer } from "react";
+import { refreshOnFocus } from "../workspace/refreshOnFocus";
 import InstructorLink from "../workspace/InstructorLink";
 import { useText } from "../../../preferences/preferencesContext";
 import InstructorBackLink from "../workspace/InstructorBackLink";
@@ -64,14 +66,27 @@ export function RecordStatus({ record, quiz = false, compact = false }) {
   </div>;
 }
 
+const InsideReport = createContext(false);
+
 export function ReportLoad({ request, children }) {
   const text = useText();
+  const { refresh } = request;
+  const nested = useContext(InsideReport);
+  const [revision, nextRevision] = useReducer(value => value + 1, 0);
+  useEffect(() => {
+    if (nested) return;
+    // Reload details once, after their parent succeeds, even when React batches a fast response.
+    return refreshOnFocus(() => {
+      refresh();
+      nextRevision();
+    });
+  }, [nested, refresh]);
   if (request.error && !request.loading) return <div className="panel flex flex-wrap items-center gap-3 p-5" role="alert">
     <span>{text(request.error)}</span>
     <button className="btn-secondary" type="button" onClick={request.refresh}>{text("Thử lại")}</button>
   </div>;
   if (!request.data || request.loading) return <p role="status" className="panel p-5">{text("Đang tải kết quả…")}</p>;
-  return children(request.data);
+  return <InsideReport.Provider key={revision} value={true}>{children(request.data)}</InsideReport.Provider>;
 }
 
 export function StudentReportHeader({ backLabel, classId, className, title, children }) {

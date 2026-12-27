@@ -2,7 +2,6 @@ import { useText } from "../../../preferences/preferencesContext";
 import { Link } from "react-router-dom";
 import { Ban, Eye, Pencil, UserCheck } from "lucide-react";
 import Pagination from "../../../shared/components/Pagination";
-import { usePagination } from "../../../shared/hooks/usePagination";
 import RecordTable from "../../../shared/components/RecordTable";
 import RecordBadge from "../RecordBadge";
 import { roleLabels, statusLabels } from "../recordLabels.js";
@@ -13,9 +12,8 @@ const accountStatusDescriptions = {
   Deactive: ["Đã vô hiệu hóa, lịch sử tài khoản vẫn được lưu.", "Deactivated; account history is retained."],
 };
 
-export default function UserList({ rows, currentUserId, query, role, onQueryChange, onRoleChange, isSaving, onOpen, onDeactivate, onReactivate }) {
+export default function UserList({ rows, pagination, currentUserId, query, role, onQueryChange, onRoleChange, isSaving, onOpen, onDeactivate, onReactivate }) {
   const text = useText();
-  const pagination = usePagination(rows, query + role);
   const columns = [
     { key: "name", title: text("Họ tên"), layout: "primary", render: (user) => user.name },
     { key: "username", title: text("Tên đăng nhập", "Username"), render: (user) => user.username || "—" },
@@ -53,6 +51,7 @@ export default function UserList({ rows, currentUserId, query, role, onQueryChan
         <input
           aria-label={text("Tìm tài khoản")}
           className="field flex-1"
+          maxLength={400}
           placeholder={text("Tìm theo tên, email hoặc tên đăng nhập…", "Search by name, email, or username…")}
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
@@ -80,9 +79,11 @@ export default function UserList({ rows, currentUserId, query, role, onQueryChan
           ))}
         </dl>
       </details>
-      <RecordTable label={text("Tài khoản")} columns={columns} rows={pagination.items}
-        emptyMessage={text("Không có tài khoản phù hợp.")} />
-      <Pagination pagination={pagination} />
+      {rows && <>
+        <RecordTable label={text("Tài khoản")} columns={columns} rows={rows}
+          emptyMessage={text("Không có tài khoản phù hợp.")} />
+        <Pagination pagination={pagination} />
+      </>}
     </section>
   );
 }

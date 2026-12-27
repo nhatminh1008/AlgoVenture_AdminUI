@@ -476,6 +476,7 @@ export const english = {
   "Kết quả": "Results",
   "Chưa có bộ câu hỏi": "No quizzes yet",
   "Lớp": "Class",
+  "Mã lớp học": "Class ID",
   "Hạn (UTC+7)": "Due date (UTC+7)",
   "Chưa đặt hạn": "No due date",
   "Chi tiết quiz": "Quiz details",

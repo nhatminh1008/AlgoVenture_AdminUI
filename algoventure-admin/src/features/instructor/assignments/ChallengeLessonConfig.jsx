@@ -2,7 +2,7 @@ import { useId } from "react";
 import { useText } from "../../../preferences/preferencesContext";
 import { sortingLessons } from "../../../shared/curriculum/sortOrder.js";
 import { collectionOperations } from "../../../shared/curriculum/collectionLessons.js";
-import { MIN_TIME_LIMIT_SECONDS, MAX_TIME_LIMIT_SECONDS, startingValues, timeLimitError } from "./challengeTemplate";
+import { MIN_TIME_LIMIT_SECONDS, MAX_TIME_LIMIT_SECONDS, isStagedLesson, startingValues, timeLimitError } from "./challengeTemplate";
 
 const lessonsWithStartingValues = new Set([
   "bubble", "selection", "insertion", "merge", "quick", "stack-push", "stack-pop", "stack-peek",
@@ -40,14 +40,14 @@ export default function ChallengeLessonConfig({ id, name, config, sortPolicy, st
           onChange={e => configure("timeLimitSeconds", e.target.value === "" ? "" : e.target.valueAsNumber)} />
         {limitError && <span id={limitErrorId} className="mt-1 block text-sm text-red-700">{text(limitError)}</span>}
       </label>
-      <label className="block">
+      {!isStagedLesson(id) && <label className="block">
         <span className="field-label">{text("Độ khó")}</span>
         <select className="field" disabled={collectionOperations.has(id)} value={collectionOperations.has(id) ? "easy" : config.difficulty}
           onChange={e => configure("difficulty", e.target.value)}>
           <option value="easy">{text("Dễ")}</option>
           {!collectionOperations.has(id) && <><option value="medium">{text("Vừa")}</option><option value="hard">{text("Khó")}</option></>}
         </select>
-      </label>
+      </label>}
       {sortingLessons.has(id) && <label className="block">
         <span className="field-label">{text("Chiều sắp xếp", "Sort order")}</span>
         <select className="field" value={config.sortOrder ?? ""} onChange={e => {

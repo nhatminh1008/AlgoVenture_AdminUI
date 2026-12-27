@@ -1,6 +1,6 @@
 import { useActionToast } from "../../../shared/components/useActionToast";
 import { useText } from "../../../preferences/preferencesContext";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { changeUserRole, createUser, deactivateUser, reactivateUser, listUsers, setUserLocked, roleDependencies } from "./userService";
 import { useAuth } from "../../../auth/useAuth";
@@ -25,25 +25,37 @@ export default function UserManagementPage() {
   const text = useText();
   const toast = useActionToast();
   const { user } = useAuth();
-  const state = useApiDataWithErrorToast(listUsers, []);
   const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
   const [role, setRole] = useState("all");
+  const [page, setPage] = useState(0);
+  const load = useCallback(() => listUsers(page, search, role), [page, search, role]);
+  const state = useApiDataWithErrorToast(load, { items: [], totalPages: 0 });
+  const { items, totalPages } = state.data;
+  const searching = query.trim() !== search;
+  useEffect(() => {
+    if (!searching) return;
+    const timeout = setTimeout(() => {
+      setSearch(query.trim());
+      setPage(0);
+    }, 250);
+    return () => clearTimeout(timeout);
+  }, [query, searching]);
+  // A role change can remove the last row of the filtered page.
+  if (!state.loading && !state.error && page > 0 && page >= totalPages) {
+    setPage(Math.max(0, totalPages - 1));
+  }
   const [form, setForm] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [accessChange, setAccessChange] = useState(null);
   const viewing = !!form?.id;
-  const savedAccount = viewing ? state.data.find((account) => account.id === form.id) : null;
+  const savedAccount = viewing ? items.find((account) => account.id === form.id) : null;
   const canEditRole = EDITABLE_ROLES.includes(savedAccount?.role);
   const roleChanged = canEditRole && EDITABLE_ROLES.includes(form.role) && form.role !== savedAccount.role;
   const targetId = canEditRole ? savedAccount.id : null;
   const loadDependencies = useCallback(() => targetId ? roleDependencies(targetId) : Promise.resolve([]), [targetId]);
   const dependencies = useApiDataWithErrorToast(loadDependencies, []);
   const blocked = canEditRole && (dependencies.loading || dependencies.error || dependencies.data.length > 0);
-  const rows = state.data.filter(
-    (u) =>
-      (role === "all" || u.role === role) &&
-      `${u.name} ${u.email} ${u.username ?? ""}`.toLowerCase().includes(query.toLowerCase()),
-  );
   async function save() {
     if (isSaving || (viewing && (!roleChanged || blocked))) return;
     setIsSaving(true);
@@ -97,7 +109,7 @@ export default function UserManagementPage() {
           {text("+ Thêm tài khoản")}
         </button>
       </AdminPageHeader>
-      <ApiFeedback state={state} />
+      <ApiFeedback state={searching ? { loading: true } : state} />
       {form && (
         <UserForm
           key={form.id ?? "create"}
@@ -126,12 +138,17 @@ export default function UserManagementPage() {
             "The user will be signed out and unable to sign in. An email notification is sent after successful deactivation; saved data, scores and learning history are retained.")}</p>
       </AdminConfirmDialog>}
       <UserList
-        rows={rows}
+        rows={searching || state.loading || state.error ? null : items}
+        pagination={{ page, pages: totalPages, setPage }}
         currentUserId={user.id}
         query={query}
         role={role}
         onQueryChange={setQuery}
-        onRoleChange={setRole}
+        onRoleChange={(next) => {
+          setRole(next);
+          setSearch(query.trim());
+          setPage(0);
+        }}
         isSaving={isSaving}
         onDeactivate={(account) => setAccessChange({ account, reactivate: false })}
         onReactivate={(account) => setAccessChange({ account, reactivate: true })}

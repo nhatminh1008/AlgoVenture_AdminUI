@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { studentDetailsPath } from "../src/features/instructor/reports/progressService.js";
+import { workOptions } from "../src/features/instructor/reports/workOptions.js";
 import {
   instructorActivePath, instructorBack, instructorChildState, instructorDestination, instructorParent, progressResultsPath,
 } from "../src/features/instructor/workspace/useInstructorNavigation.js";
@@ -10,6 +12,39 @@ const assignment = `${student}/assignments/assignment-1`;
 const quiz = `${student}/quizzes/quiz-1`;
 const progress = "/instructor/progress";
 const classes = "/instructor/classes";
+
+test("student details keep the selected quiz visible even if the learner has not submitted it", () => {
+  const learner = { classId: "class-1", id: "student-1" };
+  const search = "tab=quizzes&workId=quiz-A&q=An";
+  const selected = new URL(studentDetailsPath(learner, "quizzes", "quiz-A", search, true), "http://test.local");
+  assert.equal(selected.pathname, student);
+  assert.equal(selected.searchParams.get("quizId"), "quiz-A");
+  assert.equal(selected.searchParams.get("progressSearch"), search);
+  assert.equal(selected.searchParams.has("filter"), false);
+  assert.match(studentDetailsPath(learner, "quizzes", "", "", true), /filter=submitted/);
+  assert.doesNotMatch(studentDetailsPath(learner, "assignments", "", "", true), /filter=/);
+});
+
+test("quiz delivery numbers follow creation times, including when a later ID sorts first", () => {
+  const base = { classId: "a", title: "Arrays", due: "2027-01-01" };
+  const names = new Map([["a", "A"]]);
+  const first = { ...base, id: "f", createdAt: "2026-12-01T14:00:00+07:00" };
+  const second = { ...base, id: "b", createdAt: "2026-12-01T08:00:00Z" };
+  const third = { ...base, id: "a", createdAt: "2026-12-03T08:00:00Z" };
+  assert.deepEqual(workOptions([second, first], names).map(o => o.occurrence), [2, 1]);
+  assert.deepEqual(workOptions([second, first, third], names).map(o => o.occurrence), [2, 1, 3]);
+  const tied = workOptions([first, { ...first, id: "e", createdAt: "2026-12-01T07:00:00Z" }], names);
+  assert.deepEqual(tied.map(o => o.deliveryId), ["f", "e"]);
+  assert.ok(tied.every(o => !o.occurrence));
+});
+
+test("deliveries without timestamps are distinguished by stable IDs, even on prefix collision", () => {
+  const base = { classId: "a", title: "Arrays", due: "2027-01-01" };
+  const ids = ["12345678-f", "12345678-b"];
+  const options = workOptions(ids.map(id => ({ ...base, id })), new Map());
+  assert.deepEqual(options.map(o => o.deliveryId), ids);
+  assert.ok(options.every(o => !o.occurrence));
+});
 
 test("class and quiz management links open results in learning progress with a scoped route fallback", () => {
   const assignmentResults = progressResultsPath("class-1", "assignments", "delivery-1");

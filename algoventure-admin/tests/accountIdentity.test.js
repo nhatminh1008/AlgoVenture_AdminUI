@@ -1,6 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createUser } from "../src/features/admin/users/userService.js";
+import { createUser, listUsers } from "../src/features/admin/users/userService.js";
+
+test("account list requests one server page with an optional search and role", async (t) => {
+  const paths = [];
+  const page = { items: [{ id: "u1" }], page: 2, size: 10, total: 21, totalPages: 3 };
+  t.mock.method(globalThis, "fetch", async path => {
+    paths.push(path);
+    return Response.json(page);
+  });
+  await listUsers(0, " ", "all");
+  assert.deepEqual(await listUsers(2, "  An + Tú  ", "instructor"), page);
+  assert.deepEqual(paths, [
+    "/api/admin/users?page=0&size=10",
+    "/api/admin/users?page=2&size=10&q=An+%2B+T%C3%BA&role=instructor",
+  ]);
+});
+
+test("legacy account arrays still support search and role filters before paging", async t => {
+  const users = Array.from({ length: 13 }, (_, index) => ({
+    id: index, name: "Bình", email: "b@example.test", username: index === 12 ? null : "An",
+    role: index === 0 ? "learner" : "instructor",
+  }));
+  t.mock.method(globalThis, "fetch", async () => Response.json(users));
+  assert.deepEqual(await listUsers(1, " AN ", "instructor"), {
+    items: [users[11]], page: 1, size: 10, total: 11, totalPages: 2,
+  });
+  assert.equal((await listUsers(0, "BÌNH")).total, 13);
+  assert.equal((await listUsers(0, "", "admin")).totalPages, 0);
+});
 
 for (const username of [undefined, "", " Demo_User "]) {
   test(`account creation preserves optional username (${username ?? "omitted"})`, async (t) => {

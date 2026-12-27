@@ -1,7 +1,14 @@
-import { api } from "../../../api/apiClient";
+import { api } from "../../../api/apiClient.js";
 
 export function studentProgressPath(classId, enrollmentId) {
   return `/instructor/classes/${encodeURIComponent(classId)}/students/${encodeURIComponent(enrollmentId)}`;
+}
+
+export function studentDetailsPath(student, kind, workId, tableSearch, submittedOnly = false) {
+  const params = new URLSearchParams({ progressSearch: tableSearch, tab: kind });
+  if (workId) params.set(kind === "quizzes" ? "quizId" : "assignmentId", workId);
+  else if (kind === "quizzes" && submittedOnly) params.set("filter", "submitted");
+  return `${studentProgressPath(student.classId, student.id)}?${params}`;
 }
 
 export function studentAssignmentPath(classId, enrollmentId, assignmentId) {

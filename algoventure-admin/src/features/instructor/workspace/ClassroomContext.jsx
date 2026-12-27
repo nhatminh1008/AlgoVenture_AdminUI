@@ -1,9 +1,11 @@
 import { useText } from "../../../preferences/preferencesContext";
 import { useEffect, useMemo } from "react";
 import { ClassroomContext } from "./useClassrooms";
+import { refreshOnFocus } from "./refreshOnFocus";
 import { useAuth } from "../../../auth/useAuth";
 import { createCurriculum } from "../../../shared/curriculum/curriculumCatalog";
 import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithErrorToast";
+import { deliverQuizTemplate } from "../quizzes/quizTemplateService";
 import {
   addQuizRecipients,
   closeQuiz,
@@ -24,10 +26,7 @@ export function ClassroomProvider({ children }) {
   const { data, setData, error: stateLoadError, refresh } = useApiDataWithErrorToast(getInstructorState, null);
   const topics = data?.topics;
   const curriculum = useMemo(() => topics && createCurriculum(topics), [topics]);
-  useEffect(() => {
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [refresh]);
+  useEffect(() => refreshOnFocus(refresh), [refresh]);
   async function save(collection, saveRecord, values, id) {
     const result = await saveRecord(values, id);
     setData((previous) => {
@@ -105,6 +104,8 @@ export function ClassroomProvider({ children }) {
         removeAssignment: (id) => remove("assignments", removeAssignment, id, true),
         removeQuiz: (id) => remove("quizzes", removeQuiz, id, true),
         deliverAssignment: deliver,
+        deliverQuizTemplate: (classId, values) =>
+          save("quizzes", (body) => deliverQuizTemplate(classId, body), values),
         addQuizRecipients: (classId, quizId, recipients) =>
           save("quizzes", (body) => addQuizRecipients(classId, quizId, body), recipients, quizId),
         markQuizClosed,
