@@ -6,26 +6,21 @@ import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithEr
 import { ApiFeedback } from "../../../shared/components/ApiFeedback";
 import { AdminPageHeader } from "../AdminPageHeader";
 
-const featureTitles = {
-  adaptive: "Độ khó thích ứng",
-  sandbox: "Thực hành tự do",
-  xp: "Phần thưởng điểm kinh nghiệm",
-  practice: "Chế độ luyện tập",
-  leaderboard: "Bảng xếp hạng",
-  badges: "Thành tích và huy hiệu",
-  offline: "Chế độ ngoại tuyến",
-  bilingual: "Hỗ trợ song ngữ",
-};
+import { featureTitles } from "./featureLabels";
 
 const effects = {
-  adaptive: ["Gợi ý bài luyện dựa trên kết quả trước đó.", "Recommend practice based on previous performance."],
+  adaptive: ["Gợi ý mức tiếp theo khi học viên vượt mức Dễ. Không ảnh hưởng đến Gợi ý AI trên bản đồ.",
+    "Suggest the next difficulty after clearing Easy. This does not affect AI Suggestions on the map."],
+  practice: ["Hiện Gợi ý AI trên bản đồ và cho phép luyện thêm theo kết quả đã chơi.",
+    "Show AI Suggestions on the map and allow extra practice based on past results."],
   sandbox: ["Cho phép mở mô phỏng với dữ liệu tùy chỉnh.", "Open the simulator with custom input."],
-  xp: ["Hiển thị điểm thưởng trong game.", "Show game reward points."],
-  practice: ["Cho phép mở phần luyện tập.", "Allow access to practice."],
+  xp: ["Ẩn điểm vẫn giữ nguyên cách tính điểm và thứ hạng.", "Hiding scores preserves scoring and rankings."],
   leaderboard: ["Cho phép xem bảng xếp hạng.", "Allow access to the leaderboard."],
-  badges: ["Hiển thị huy hiệu trong hồ sơ người chơi.", "Show badges in player profiles."],
-  offline: ["Cho phép mở lại màn đã lưu khi mất kết nối.", "Allow cached levels when the connection drops."],
-  bilingual: ["Cho phép chọn VN hoặc EN trong Unity.", "Allow VN and EN selection in Unity."],
+  badges: ["Quản lý việc trao từng huy hiệu ở mục Thành tựu. Ẩn huy hiệu vẫn cho phép người chơi nhận thưởng.",
+    "Manage individual awards under Achievements. Players can still earn hidden badges."],
+  offline: ["Khi mất kết nối, dùng lại cấu hình đã lưu. Thử thách cần máy chủ cấp đề vẫn yêu cầu mạng.",
+    "Reuse saved settings when disconnected. Server-issued challenges still require a connection."],
+  bilingual: ["Cho phép đổi giữa tiếng Việt và tiếng Anh trong Unity.", "Allow Vietnamese and English selection in Unity."],
 };
 
 export default function FeatureFlagsPage() {
@@ -49,6 +44,10 @@ export default function FeatureFlagsPage() {
     <div className="mx-auto max-w-4xl">
       <AdminPageHeader title="Feature Toggles" />
       <ApiFeedback state={state} />
+      <p className="mb-5 text-sm text-portal-muted">{text(
+        "Game áp dụng thay đổi ở lần đồng bộ tiếp theo, thường trong khoảng một phút.",
+        "Changes apply on the next game sync, usually within a minute.",
+      )}</p>
       <div className="space-y-5">
         {["Learning", "Social", "System"].map((category) => (
           <section className="admin-feature-panel panel p-6" key={category}>
@@ -56,7 +55,7 @@ export default function FeatureFlagsPage() {
             {state.data
               .filter((f) => f.category === category)
               .map((f) => {
-                const title = text(featureTitles[f.id] ?? f.title, f.title);
+                const title = Object.hasOwn(featureTitles, f.id) ? text(...featureTitles[f.id]) : f.title;
                 return (
                   <div
                     className="admin-feature-row flex items-center justify-between gap-4 border-b border-slate-100 py-4 last:border-0"
@@ -65,8 +64,11 @@ export default function FeatureFlagsPage() {
                     <div>
                       <h3 className="font-semibold">{title}</h3>
                       <p className="mt-1 text-sm text-slate-500">
-                        {effects[f.id] ? text(...effects[f.id]) : f.description}
+                        {Object.hasOwn(effects, f.id) ? text(...effects[f.id]) : f.description}
                       </p>
+                      {f.id === "xp" && state.data.some((item) => item.id === "leaderboard" && !item.enabled) &&
+                        <p className="mt-1 text-sm font-medium">{text("Bảng xếp hạng đang tắt. Lựa chọn này sẽ áp dụng khi mở lại bảng.",
+                          "The leaderboard is off. This setting applies when it reopens.")}</p>}
                     </div>
                     <button
                       type="button"

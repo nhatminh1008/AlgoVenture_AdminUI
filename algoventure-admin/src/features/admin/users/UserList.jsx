@@ -1,4 +1,5 @@
 import { useText } from "../../../preferences/preferencesContext";
+import { Link } from "react-router-dom";
 import { Ban, Eye, Pencil, UserCheck } from "lucide-react";
 import Pagination from "../../../shared/components/Pagination";
 import { usePagination } from "../../../shared/hooks/usePagination";
@@ -25,21 +26,21 @@ export default function UserList({ rows, currentUserId, query, role, onQueryChan
       key: "actions", title: text("Thao tác"), layout: "actions",
       render: (user) => (
         <div className="table-actions">
-          <button type="button" className="btn-row-action" onClick={() => onOpen(user)}>
-            {user.id === currentUserId ? <Pencil aria-hidden="true" /> : <Eye aria-hidden="true" />}
-            {user.id === currentUserId
-              ? text("Sửa hồ sơ của tôi")
-              : user.role === "admin" ? text("Xem tài khoản", "View account") : text("Xem và phân quyền", "View account and role")}
-          </button>
-          {user.id !== currentUserId && ["Active", "Suspended"].includes(user.status) && (
+          {user.id === currentUserId
+            ? <Link className="btn-row-action" to="/profile"><Pencil aria-hidden="true" />{text("Sửa hồ sơ của tôi")}</Link>
+            : <button type="button" className="btn-row-action" onClick={() => onOpen(user)}>
+                <Eye aria-hidden="true" />
+                {user.role === "admin" ? text("Xem tài khoản", "View account") : text("Xem và phân quyền", "View account and role")}
+              </button>}
+          {user.id !== currentUserId && user.status === "Active" && (
             <button type="button" className="btn-row-action btn-row-action-danger"
               onClick={() => onDeactivate(user)} disabled={isSaving}>
               <Ban aria-hidden="true" />{text("Vô hiệu hóa", "Deactivate")}
             </button>
           )}
-          {user.id !== currentUserId && user.status === "Deactive" && (
+          {user.id !== currentUserId && ["Deactive", "Suspended"].includes(user.status) && (
             <button type="button" className="btn-row-action" onClick={() => onReactivate(user)} disabled={isSaving}>
-              <UserCheck aria-hidden="true" />{text("Kích hoạt lại", "Reactivate")}
+              <UserCheck aria-hidden="true" />{user.status === "Suspended" ? text("Mở khóa", "Unlock") : text("Kích hoạt lại", "Reactivate")}
             </button>
           )}
         </div>

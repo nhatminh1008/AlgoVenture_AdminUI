@@ -6,17 +6,17 @@ import ReadOnlyIdentity from "../../../shared/components/ReadOnlyIdentity";
 import AdminDetailsDialog from "../AdminDetailsDialog";
 import { roleLabels, statusLabels } from "../recordLabels.js";
 
-export default function UserForm({ form, isOwnProfile, viewing, editableRoles, roleChanged, isSaving, onSubmit, onFieldChange, onCancel }) {
+export default function UserForm({ form, dependencies, viewing, editableRoles, roleChanged, isSaving, onSubmit, onFieldChange, onCancel }) {
   const text = useText();
   const locale = useLocale();
   const formId = useId();
   const passwordId = useId();
   const [showPassword, setShowPassword] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const title = isOwnProfile ? text("Hồ sơ của tôi") : viewing ? text("Thông tin tài khoản", "Account details") : text("Tạo tài khoản");
+  const title = viewing ? text("Thông tin tài khoản", "Account details") : text("Tạo tài khoản");
   const creating = !form.id;
-  const fieldsDisabled = viewing || (isOwnProfile && isSaving);
-  const saveLabel = isOwnProfile ? text("Lưu hồ sơ") : viewing ? text("Lưu vai trò", "Save role") : text("Lưu tài khoản");
+  const fieldsDisabled = viewing || isSaving;
+  const saveLabel = viewing ? text("Lưu vai trò", "Save role") : text("Lưu tài khoản");
   const roleOptions = creating ? ["admin", "instructor", "learner"] : editableRoles;
   const joined = form.joined && new Date(form.joined).toLocaleDateString(locale, { timeZone: vietnamTimeZone });
 
@@ -112,7 +112,7 @@ export default function UserForm({ form, isOwnProfile, viewing, editableRoles, r
             </div>
           </div>
         )}
-        {!isOwnProfile && roleOptions.length > 0 && (
+        {roleOptions.length > 0 && (
             <label>
               <span id="user-role-label" className="field-label">{text("Vai trò")}{creating && <span aria-hidden="true"> *</span>}</span>
               <select
@@ -144,6 +144,22 @@ export default function UserForm({ form, isOwnProfile, viewing, editableRoles, r
           </div>
         )}
       </div>
+      {dependencies?.loading && <p role="status">{text("Đang kiểm tra lớp học…", "Checking classes…")}</p>}
+      {dependencies?.error && <p role="alert">{text("Chưa kiểm tra được lớp học.", "Unable to check classes.")}{" "}
+        <button type="button" className="underline" onClick={dependencies.refresh}>{text("Thử lại")}</button></p>}
+      {dependencies?.data.length > 0 && <section className="rounded-lg border border-portal-line p-3 text-sm">
+        <h3 className="font-semibold">{text("Chưa thể đổi vai trò", "Role change unavailable")}</h3>
+        <p>{form.role === "instructor"
+          ? text("Tài khoản đang đứng tên các lớp dưới đây. Lưu trữ vẫn giữ nguyên giảng viên. Quản trị viên không có quyền bàn giao lớp.",
+            "This instructor still owns these classes. Archiving retains ownership. Administrators cannot transfer classes.")
+          : text("Học viên cần tự rời các lớp dưới đây. Với lớp đã lưu trữ, cần khôi phục lớp trước khi học viên có thể rời.",
+            "The learner must leave these classes first. Archived classes must be restored before the learner can leave.")}</p>
+        <ul className="mt-2 list-disc pl-5">{dependencies.data.map((row) => <li key={row.id}>
+          {row.name}{row.archivedAt && " · " + text("Đã lưu trữ", "Archived")}
+        </li>)}</ul>
+        <button type="button" className="mt-2 underline" disabled={dependencies.loading} onClick={dependencies.refresh}>
+          {text("Kiểm tra lại", "Check again")}</button>
+      </section>}
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-semibold text-slate-700">{text("Thông tin bổ sung (không bắt buộc)")}</legend>
         <label data-view-only={viewing || undefined}>

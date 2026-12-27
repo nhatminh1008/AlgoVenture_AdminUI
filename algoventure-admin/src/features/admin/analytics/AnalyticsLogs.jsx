@@ -6,7 +6,10 @@ import RecordTable from "../../../shared/components/RecordTable";
 import { useApiData } from "../../../shared/hooks/useApiData";
 import { vietnamTimeZone } from "../../../shared/timeZone";
 import { actionLabel, actionLabels, roleLabels } from "../recordLabels.js";
-import { getAdminAuditLog } from "./adminAnalyticsService";
+import { saveBlob } from "../../../api/apiClient";
+import { useActionToast } from "../../../shared/components/useActionToast";
+import { featureTitles } from "../feature-flags/featureLabels";
+import { exportAuditLog, getAdminAuditLog } from "./adminAnalyticsService";
 
 const emptyFilter = { query: "", kind: "", fromDate: "", toDate: "" };
 const fieldLabels = {
@@ -18,6 +21,20 @@ const outcomeLabels = {
   REJECTED: ["Bị từ chối", "Rejected"],
 };
 
+function describeChange(field, text) {
+  const [key, value] = field.split("=");
+  const titles = {
+    enabled: text("Trạng thái"), status: text("Trạng thái"), timeLimit: text("Thời gian chung (giây)", "Default time (seconds)"),
+    hintsAllowed: text("Gợi ý từng bước", "Step hints"), sortOrder: text("Chiều sắp xếp", "Sort order"),
+    prerequisites: text("Bài tiên quyết", "Prerequisites"), timeLimitsByDifficulty: text("Thời gian riêng", "Time overrides"),
+    difficulty: text("Độ khó", "Difficulty"),
+  };
+  const display = titles[key] ?? text(fieldLabels[key] || key);
+  if (!value) return display;
+  const names = { true: text("Bật", "On"), false: text("Tắt", "Off"), Publish: text("Đã công bố", "Published"), Unpublished: text("Chưa công bố", "Unpublished") };
+  return display + " · " + value.split(">").map((item) => names[item] ?? item).join(" → ");
+}
+
 function AuditAction({ row, text }) {
   const target = row.targetAccountName || row.targetAccountEmail || row.targetAccountId;
   const targetDetail = row.targetAccountName && row.targetAccountEmail
@@ -25,9 +42,13 @@ function AuditAction({ row, text }) {
     : target;
   const details = [];
   if (targetDetail) details.push([text("Tài khoản đích"), targetDetail]);
-  if (row.changedFields?.length) {
-    details.push([text("Trường đã đổi"), row.changedFields.map((field) => text(fieldLabels[field] || field)).join(", ")]);
+  const id = row.changedFields?.find((field) => field.startsWith("id="))?.slice(3);
+  if (id) {
+    const title = row.action === "feature.configure" && Object.hasOwn(featureTitles, id) ? text(...featureTitles[id]) : id;
+    details.push([text("Mục cấu hình", "Configured item"), title]);
   }
+  const changes = row.changedFields?.filter((field) => !field.startsWith("id="));
+  if (changes?.length) details.push([text("Trường đã đổi"), changes.map((field) => describeChange(field, text)).join(", ")]);
   if (row.action === "user.role_change" && row.outcome) {
     details.push(
       [text("Vai trò cũ", "Previous role"), text(roleLabels[row.previousRole] ?? row.previousRole ?? "—")],
@@ -70,12 +91,12 @@ function logColumns(locale, text) {
   ];
 }
 
-function LogFilters({ applied, onApply, loading }) {
+function LogFilters({ applied, onApply, loading, eventKinds }) {
   const text = useText();
   const locale = useLocale();
   const queryInput = useRef(null);
   const [draft, setDraft] = useState(applied);
-  const options = Object.entries(actionLabels).map(([code, label]) => [code, text(...label)])
+  const options = (eventKinds ?? Object.keys(actionLabels)).map((code) => [code, actionLabel(code, text)])
     .sort((a, b) => a[1].localeCompare(b[1], locale));
   const dateError = draft.fromDate && draft.toDate && draft.fromDate > draft.toDate;
   const hasFilter = Object.values(draft).some(Boolean) || Object.values(applied).some(Boolean);
@@ -127,7 +148,7 @@ function LogFilters({ applied, onApply, loading }) {
   );
 }
 
-export default function AnalyticsLogs({ analyticsReady }) {
+export default function AnalyticsLogs({ analyticsReady, eventKinds, refreshOverview }) {
   const text = useText();
   const locale = useLocale();
   const { hash } = useLocation();
@@ -137,7 +158,17 @@ export default function AnalyticsLogs({ analyticsReady }) {
   const { query, kind, fromDate, toDate } = filters;
   const load = useCallback(() => getAdminAuditLog(page, { query, kind, fromDate, toDate }), [page, query, kind, fromDate, toDate]);
   const state = useApiData(load, null);
-  const title = text("Hoạt động", "Activity");
+  const title = text("Nhật ký quản trị", "Administration log");
+  const toast = useActionToast();
+  const [exporting, setExporting] = useState(false);
+  async function downloadLog() {
+    setExporting(true);
+    try {
+      const report = await exportAuditLog(filters);
+      saveBlob(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }), "audit-log.json");
+    } catch (failure) { toast(failure.message, true); }
+    finally { setExporting(false); }
+  }
 
   useEffect(() => {
     if (hash === "#admin-activity") section.current?.scrollIntoView();
@@ -152,9 +183,11 @@ export default function AnalyticsLogs({ analyticsReady }) {
     <section ref={section} id="admin-activity" className="panel overflow-hidden" aria-labelledby="admin-activity-title">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-portal-line px-5 py-3">
         <h2 id="admin-activity-title" className="text-lg font-semibold">{title}</h2>
-        <button type="button" className="btn-secondary" disabled={state.loading} onClick={state.refresh}>{text("Làm mới")}</button>
+        <button type="button" className="btn-secondary ml-auto" disabled={exporting || state.loading || !state.data?.events.length}
+          onClick={downloadLog}>{exporting ? text("Đang tải…", "Downloading…") : text("Xuất toàn bộ kết quả lọc (JSON)", "Export all filtered events (JSON)")}</button>
+        <button type="button" className="btn-secondary" disabled={state.loading || exporting} onClick={() => { state.refresh(); refreshOverview(); }}>{text("Làm mới")}</button>
       </div>
-      <LogFilters applied={filters} onApply={apply} loading={state.loading} />
+      <LogFilters applied={filters} onApply={apply} loading={state.loading || exporting} eventKinds={eventKinds} />
       <div id="analytics-log-results">
         {(state.loading || state.error) && <div className="px-5"><ApiFeedback state={state} /></div>}
         {!state.loading && !state.error && state.data && <>

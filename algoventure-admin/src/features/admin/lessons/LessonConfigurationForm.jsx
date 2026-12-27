@@ -6,6 +6,7 @@ import { collectionOperations } from "../../../shared/curriculum/collectionLesso
 import { useState } from "react";
 import { Clock3, RotateCcw, Save, SlidersHorizontal } from "lucide-react";
 import { updateLesson } from "./lessonService";
+import AdminConfirmDialog from "../AdminConfirmDialog";
 import LessonScoringRules from "./LessonScoringRules";
 
 const timeLimitFields = {
@@ -42,8 +43,16 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
   function clearTimeLimitError(key) {
     setTimeLimitErrors((errors) => ({ ...errors, [timeLimitFields[key]]: undefined }));
   }
-  async function save(e) {
-    e.preventDefault();
+  const [confirming, setConfirming] = useState(false);
+  const unpublishing = lesson.status === "Publish" && form.status === "Unpublished";
+  const count = lesson.openAssignmentCount;
+  function requestSave(event) {
+    event.preventDefault();
+    if (unpublishing) setConfirming(true);
+    else save();
+  }
+  async function save() {
+    setConfirming(false);
     if (isSaving) return;
     setIsSaving(true);
     try {
@@ -70,7 +79,15 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
     }
   }
   return (
-    <form onSubmit={save} className="lesson-config-grid">
+    <>
+    {confirming && <AdminConfirmDialog title={text("Ngừng công bố bài học?", "Unpublish lesson?")}
+      busy={isSaving} confirmLabel={text("Ngừng công bố", "Unpublish")} onConfirm={save} onClose={() => setConfirming(false)}>
+      <p className="font-semibold">{text(lesson.name)}</p>
+      {count != null && <p className="my-2">{text("Số bộ thử thách đang mở có bài này", "Open assignments using this lesson")} · {count}</p>}
+      <p>{text("Học viên sẽ không thể mở hoặc nộp bài này, kể cả trong lớp. Tiến độ đã lưu được giữ nguyên. Nên chờ các bộ thử thách hết hạn trước khi ẩn bài.",
+        "Learners will be unable to open or submit this lesson, including in class. Saved progress is retained. Consider waiting for open assignments to end.")}</p>
+    </AdminConfirmDialog>}
+    <form onSubmit={requestSave} className="lesson-config-grid">
       <fieldset disabled={isSaving} className="lesson-config-settings">
         <section className="panel lesson-config-card" aria-labelledby="lesson-general-title">
           <div className="lesson-config-card-head">
@@ -102,6 +119,9 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
               <p className="lesson-config-fixed">{text("Một mức · Dễ", "Single level · Easy")}</p>
             </div>}
           </div>
+          {count > 0 && <p className="text-sm font-medium" role="status">
+            {text("Số bộ thử thách đang mở có bài này", "Open assignments using this lesson")} · {count}
+          </p>}
           {lesson.hasHints && <label className="lesson-config-check admin-check-option">
             <input type="checkbox" checked={form.config.hintsAllowed}
               onChange={(e) => config("hintsAllowed", e.target.checked)} />
@@ -132,6 +152,8 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
           {hasTimeOverrides && <fieldset className="lesson-config-overrides">
             <legend className="field-label">{usesStages ? text("Giới hạn theo chặng (giây)", "Time limits by stage (seconds)")
               : text("Giới hạn theo độ khó (giây)", "Time limits by difficulty (seconds)")}</legend>
+            <p className="mb-3 text-sm text-portal-muted">{text("Để trống để dùng thời gian chung. Giá trị riêng được ưu tiên.",
+              "Leave blank to use the default. Individual limits take priority.")}</p>
             <div className="lesson-config-override-grid">
               {["Easy", "Medium", "Hard"].map((difficulty, index) => {
                 const key = difficulty.toLowerCase();
@@ -171,5 +193,6 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
       </fieldset>
       <LessonScoringRules />
     </form>
+    </>
   );
 }

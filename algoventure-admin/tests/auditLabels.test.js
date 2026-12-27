@@ -6,7 +6,7 @@ import { getAdminAuditLog } from "../src/features/admin/analytics/adminAnalytics
 test("audit codes keep friendly Vietnamese and English labels", () => {
   assert.equal(actionLabel("assignment.deliver"), "Giao bộ thử thách");
   assert.equal(actionLabel("assignment.deliver", (_vi, en) => en), "Deliver challenge set");
-  assert.equal(actionLabel("classroom.lock", (_vi, en) => en), "Archive classroom");
+  assert.equal(actionLabel("classroom.lock", (_vi, en) => en), "Administrator archived a classroom");
   assert.equal(actionLabel("user.lock", (_vi, en) => en), "Lock account");
   assert.equal(actionLabel("user.deactivate", (_vi, en) => en), "Deactivate account");
   assert.equal(actionLabel("future_action.doThing", (_vi, en) => en), "Action: Future action do Thing");

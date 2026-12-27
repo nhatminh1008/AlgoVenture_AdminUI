@@ -55,19 +55,13 @@ export function reactivateUser(id) {
   return api("/admin/users/" + encodeURIComponent(id) + "/reactivate", { method: "PUT" });
 }
 
+export function roleDependencies(id) {
+  return api("/admin/users/" + encodeURIComponent(id) + "/role-dependencies");
+}
+
 export function changeUserRole({ id, role }) {
   return api("/admin/users/" + encodeURIComponent(id) + "/role", {
     method: "PUT",
     body: { role },
-  });
-}
-
-export function saveMyProfile({ name, dateOfBirth, phone, address }) {
-  return api("/admin/me/profile", {
-    method: "PUT",
-    body: {
-      name: name.trim(),
-      ...profileFields({ dateOfBirth, phone, address }),
-    },
   });
 }

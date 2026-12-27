@@ -1,8 +1,8 @@
 import { useActionToast } from "../../../shared/components/useActionToast";
 import { useText } from "../../../preferences/preferencesContext";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
-import { changeUserRole, createUser, deactivateUser, reactivateUser, listUsers, saveMyProfile } from "./userService";
+import { changeUserRole, createUser, deactivateUser, reactivateUser, listUsers, setUserLocked, roleDependencies } from "./userService";
 import { useAuth } from "../../../auth/useAuth";
 import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithErrorToast";
 import { ApiFeedback } from "../../../shared/components/ApiFeedback";
@@ -24,38 +24,38 @@ const INITIAL_USER_FORM = {
 export default function UserManagementPage() {
   const text = useText();
   const toast = useActionToast();
-  const { user, updateSessionProfile } = useAuth();
+  const { user } = useAuth();
   const state = useApiDataWithErrorToast(listUsers, []);
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("all");
   const [form, setForm] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [accessChange, setAccessChange] = useState(null);
-  const isOwnProfile = form?.id === user.id;
-  const viewing = !!form?.id && !isOwnProfile;
+  const viewing = !!form?.id;
   const savedAccount = viewing ? state.data.find((account) => account.id === form.id) : null;
   const canEditRole = EDITABLE_ROLES.includes(savedAccount?.role);
   const roleChanged = canEditRole && EDITABLE_ROLES.includes(form.role) && form.role !== savedAccount.role;
+  const targetId = canEditRole ? savedAccount.id : null;
+  const loadDependencies = useCallback(() => targetId ? roleDependencies(targetId) : Promise.resolve([]), [targetId]);
+  const dependencies = useApiDataWithErrorToast(loadDependencies, []);
+  const blocked = canEditRole && (dependencies.loading || dependencies.error || dependencies.data.length > 0);
   const rows = state.data.filter(
     (u) =>
       (role === "all" || u.role === role) &&
       `${u.name} ${u.email} ${u.username ?? ""}`.toLowerCase().includes(query.toLowerCase()),
   );
   async function save() {
-    if (isSaving || (viewing && !roleChanged)) return;
+    if (isSaving || (viewing && (!roleChanged || blocked))) return;
     setIsSaving(true);
     try {
-      if (isOwnProfile) {
-        const updated = await saveMyProfile(form);
-        if (!(await updateSessionProfile(updated))) return;
-      } else if (viewing) {
+      if (viewing) {
         await changeUserRole(form);
       } else {
         await createUser(form);
       }
       setForm((current) => (current === form ? null : current));
       await state.refresh();
-      toast(isOwnProfile ? text("Đã lưu hồ sơ cá nhân.") : text("Đã lưu tài khoản."));
+      toast(text("Đã lưu tài khoản."));
     } catch (failure) {
       toast(failure.message, true);
     } finally {
@@ -67,10 +67,13 @@ export default function UserManagementPage() {
     const { account, reactivate } = accessChange;
     setIsSaving(true);
     try {
-      await (reactivate ? reactivateUser(account.id) : deactivateUser(account.id));
+      const unlock = account.status === "Suspended";
+      if (unlock) await setUserLocked(account, false);
+      else if (reactivate) await reactivateUser(account.id);
+      else await deactivateUser(account.id);
       setAccessChange(null);
       await state.refresh();
-      toast(reactivate
+      toast(unlock ? text("Đã mở khóa tài khoản.", "Account unlocked.") : reactivate
         ? text("Đã kích hoạt lại tài khoản. Người dùng có thể đăng nhập bằng mật khẩu hiện tại; dữ liệu được giữ nguyên.",
           "Account reactivated. The user can sign in with their existing password; all saved data is retained.")
         : text("Đã vô hiệu hóa tài khoản. Dữ liệu và lịch sử học tập được giữ lại.",
@@ -99,9 +102,9 @@ export default function UserManagementPage() {
         <UserForm
           key={form.id ?? "create"}
           form={form}
-          isOwnProfile={isOwnProfile}
+          dependencies={canEditRole ? dependencies : null}
           viewing={viewing}
-          editableRoles={canEditRole ? EDITABLE_ROLES : []}
+          editableRoles={canEditRole && !blocked ? EDITABLE_ROLES : []}
           roleChanged={roleChanged}
           isSaving={isSaving}
           onSubmit={save}
@@ -112,8 +115,8 @@ export default function UserManagementPage() {
         />
       )}
       {accessChange && <AdminConfirmDialog
-        title={accessChange.reactivate ? text("Kích hoạt lại tài khoản", "Reactivate account") : text("Vô hiệu hóa tài khoản", "Deactivate account")}
-        confirmLabel={accessChange.reactivate ? text("Kích hoạt lại", "Reactivate") : text("Vô hiệu hóa", "Deactivate")}
+        title={accessChange.account.status === "Suspended" ? text("Mở khóa tài khoản", "Unlock account") : accessChange.reactivate ? text("Kích hoạt lại tài khoản", "Reactivate account") : text("Vô hiệu hóa tài khoản", "Deactivate account")}
+        confirmLabel={accessChange.account.status === "Suspended" ? text("Mở khóa", "Unlock") : accessChange.reactivate ? text("Kích hoạt lại", "Reactivate") : text("Vô hiệu hóa", "Deactivate")}
         busy={isSaving} onConfirm={changeAccess} onClose={() => { if (!isSaving) setAccessChange(null); }}>
         <p className="font-semibold break-all">{accessChange.account.name} · {accessChange.account.email}</p>
         <p>{accessChange.reactivate

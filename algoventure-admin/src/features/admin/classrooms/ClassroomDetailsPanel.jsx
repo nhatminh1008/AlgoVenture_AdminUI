@@ -31,7 +31,9 @@ export default function ClassroomDetailsPanel({ classroom, onClose }) {
     { key: "lessonCount", title: text("Số bài", "Lessons"), render: (set) => set.lessonIds.length },
     {
       key: "due", title: text("Hạn nộp", "Due date"),
-      render: (set) => set.due ? <time dateTime={set.due}>{set.due}</time> : text("Chưa đặt"),
+      render: (set) => set.due ? <time dateTime={set.dueTime ? set.due + "T" + set.dueTime + "+07:00" : set.due}>
+        {set.due.split("-").reverse().join("/")}{set.dueTime && " · " + set.dueTime.slice(0, 5) + " (UTC+7)"}
+      </time> : text("Chưa đặt"),
     },
     {
       key: "status", title: text("Trạng thái"),

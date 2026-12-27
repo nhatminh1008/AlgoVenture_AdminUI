@@ -84,7 +84,13 @@ export default function PlatformSettingsPage() {
         {current.enabled && <button type="button" className="btn-secondary" disabled={isSubmitting} onClick={() => requestMaintenance(true)}>
           {text("Cập nhật thông tin bảo trì", "Update maintenance details")}</button>}
       </section>
-      <button type="button" className="btn-secondary" disabled={isSubmitting} onClick={download}>{text("Xuất dữ liệu portal (JSON)")}</button>
+      <section className="panel space-y-3 p-6">
+        <h2 className="text-lg font-semibold">{text("Dữ liệu quản trị", "Administration data")}</h2>
+        <p className="text-sm text-portal-muted">{text(
+          "Gồm tài khoản, lớp học, cài đặt, thống kê và tối đa 50 hoạt động gần nhất. Không bao gồm điểm hoặc nội dung bài giao.",
+          "Includes accounts, classes, settings, statistics and up to 50 recent events. Excludes grades and assignment content.")}</p>
+        <button type="button" className="btn-secondary" disabled={isSubmitting} onClick={download}>{text("Xuất dữ liệu quản trị (JSON)", "Export administration data (JSON)")}</button>
+      </section>
     </>}
     {confirmation && <AdminConfirmDialog title={confirmation.maintenance ? text("Xác nhận bảo trì", "Confirm maintenance") : text("Tắt bảo trì", "Disable maintenance")}
       confirmLabel={confirmation.maintenance ? text("Xác nhận", "Confirm") : text("Tắt bảo trì", "Disable maintenance")}
