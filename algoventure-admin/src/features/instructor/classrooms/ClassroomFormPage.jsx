@@ -14,8 +14,8 @@ export default function ClassroomFormPage() {
   const text = useText();
   const toast = useActionToast();
   const { classId } = useParams();
-  const { classes, saveClass } = useClassrooms();
-  const existing = classes.find((item) => item.id === classId);
+  const { classData, saveClass } = useClassrooms();
+  const existing = classData(classId).classroom;
   const { finish } = useInstructorNavigation();
   const [values, setValues] = useState(
     () =>

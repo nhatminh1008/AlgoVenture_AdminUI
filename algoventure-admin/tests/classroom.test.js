@@ -8,12 +8,34 @@ import { filterStudents } from "../src/features/instructor/reports/filterStudent
 import { classroomLabels } from "../src/features/instructor/classrooms/classroomLabels.js";
 import { workOptions } from "../src/features/instructor/reports/workOptions.js";
 import { refreshOnFocus } from "../src/features/instructor/workspace/refreshOnFocus.js";
+import { buildClassIndex } from "../src/features/instructor/workspace/classIndex.js";
 import {
   csvCell,
   exportPreview,
   exportStudentRows,
   loadStudentResults,
 } from "../src/features/instructor/reports/studentResultsExport.js";
+
+test("class lookups preserve enrollments, archived work and API order without rescanning unrelated records", () => {
+  const classes = [{ id: "a" }, { id: "b", archivedAt: "2026-01-01" }];
+  let reads = 0;
+  const students = ["a", "b", "missing", "a"].map((id, index) => ({
+    id: index, get classId() { reads++; return id; },
+  }));
+  const assignments = [{ classId: "b", status: "Draft" }, { classId: "a", archivedAt: "2026-01-01" }];
+  const quizzes = [{ classId: "b" }];
+  const index = buildClassIndex({ classes, students, assignments, quizzes });
+  assert.deepEqual(index.activeClasses, [classes[0]]);
+  assert.equal(index.enrollmentCount, 3);
+  assert.deepEqual(index.classData("a").students, [students[0], students[3]]);
+  assert.equal(index.classData("a").assignments[0], assignments[1]);
+  assert.equal(index.classData("b").quizzes[0], quizzes[0]);
+  assert.deepEqual(index.classData("missing").students, []);
+  assert.equal(reads, students.length);
+  const refreshed = buildClassIndex({ classes, students: [], assignments, quizzes });
+  assert.equal(refreshed.classData("a").students.length, 0);
+  assert.equal(index.classData("a").students.length, 2);
+});
 
 test("each export reads the latest submissions for its own class or all classes", async (t) => {
   const classes = [{ id: "a", name: "Sorting" }, { id: "b", name: "Queues" }];
@@ -206,7 +228,7 @@ test("progress search matches Vietnamese names and emails and keeps duplicate en
   assert.deepEqual(filterStudents(rows, "  NGUYỄN AN  "), [an, secondEnrollment]);
   assert.deepEqual(filterStudents(rows, "AN@EXAMPLE.TEST"), [an, secondEnrollment]);
   assert.deepEqual(filterStudents(rows, "missing@example.test"), []);
-  assert.deepEqual(filterStudents(rows, "  "), rows);
+  assert.equal(filterStudents(rows, "  "), rows);
 });
 
 test("CSV preserves a scored zero, a missing score and the class of each enrollment", () => {

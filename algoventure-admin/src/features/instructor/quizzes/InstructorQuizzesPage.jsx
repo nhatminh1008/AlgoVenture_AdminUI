@@ -3,14 +3,11 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useText } from "../../../preferences/preferencesContext";
 import { useActionToast } from "../../../shared/components/useActionToast";
-import RecordTable from "../../../shared/components/RecordTable";
-import Pagination from "../../../shared/components/Pagination";
+import TemplateTable from "../workspace/TemplateTable";
 import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithErrorToast";
-import { usePagination } from "../../../shared/hooks/usePagination";
 import InstructorBackLink from "../workspace/InstructorBackLink";
 import InstructorLink from "../workspace/InstructorLink";
 import { PageHeader } from "../workspace/PageHeader";
-import { useInstructorParams } from "../workspace/useInstructorParams";
 import { useInstructorNavigation } from "../workspace/useInstructorNavigation";
 import { archiveQuizTemplate, duplicateQuizTemplate, getQuizTemplates, quizTemplatePath } from "./quizTemplateService";
 import { translateQuizError, validateQuizTemplate } from "./quizValidation";
@@ -21,13 +18,8 @@ export default function InstructorQuizzesPage() {
   const { open } = useInstructorNavigation();
   const [params] = useSearchParams();
   const classId = params.get("classId");
-  const controls = useInstructorParams("page");
-  const query = controls.params.get("q") ?? "";
   const { data, loading, error, refresh } = useApiDataWithErrorToast(getQuizTemplates, []);
   const [busyId, setBusyId] = useState(null);
-  const search = query.trim().toLocaleLowerCase();
-  const filtered = data.filter(template => template.title.toLocaleLowerCase().includes(search));
-  const pagination = usePagination(filtered, search, controls);
 
   async function archive(template) {
     const prompt = template.locked
@@ -67,7 +59,7 @@ export default function InstructorQuizzesPage() {
     { key: "status", title: text("Trạng thái"), render: item => item.locked ? text("Đã khóa", "Locked") : text("Bản nháp") },
     { key: "actions", title: text("Thao tác"), layout: "actions", render: item => {
       const validation = validateQuizTemplate(item);
-        const removeLabel = item.locked ? text("Lưu trữ", "Archive") : text("Xóa bản nháp", "Delete draft");
+      const removeLabel = item.locked ? text("Lưu trữ", "Archive") : text("Xóa bản nháp", "Delete draft");
       return <>
         {validation && <p className="quiz-field-error mb-2 text-sm">{translateQuizError(validation, text)}</p>}
         <div className="table-actions">
@@ -99,25 +91,11 @@ export default function InstructorQuizzesPage() {
         </InstructorLink>
       </PageHeader>
       <section className="panel overflow-hidden">
-        <div className="instructor-compact-panel border-b border-slate-200 p-5">
-          <input className="field max-w-sm" type="search" value={query} onChange={event => controls.set("q", event.target.value, true)}
-            aria-label={text("Tìm bộ câu hỏi", "Search quizzes")} placeholder={text("Tìm bộ câu hỏi", "Search quizzes")} />
-        </div>
-        {error ? <div className="space-y-2 p-5" role="alert"><p>{text(error)}</p>
-          <button type="button" className="btn-secondary" onClick={refresh}>{text("Thử lại")}</button></div>
-          : loading ? <p className="p-5" role="status">{text("Đang tải…")}</p>
-          : matchingTable()}
+        <TemplateTable quiz label={text("Thư viện quiz", "Quiz library")} templates={data} columns={columns}
+          status={error ? <div className="space-y-2 p-5" role="alert"><p>{text(error)}</p>
+            <button type="button" className="btn-secondary" onClick={refresh}>{text("Thử lại")}</button></div>
+            : loading ? <p className="p-5" role="status">{text("Đang tải…")}</p> : null} />
       </section>
     </div>
   );
-
-  function matchingTable() {
-    if (!filtered.length) return <p className="p-8 text-center text-sm text-portal-muted">
-      {search ? text("Không có quiz phù hợp.") : text("Chưa có bộ câu hỏi")}
-    </p>;
-    return <>
-      <RecordTable label={text("Thư viện quiz", "Quiz library")} columns={columns} rows={pagination.items} />
-      <Pagination pagination={pagination} />
-    </>;
-  }
 }

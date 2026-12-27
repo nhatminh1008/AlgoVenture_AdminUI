@@ -23,7 +23,7 @@ export default function StudentQuizHistoryPage() {
 function StudentQuizHistory({ classId, enrollmentId, quizId }) {
   const reportTime = useReportTime();
   const text = useText();
-  const { classes } = useClassrooms();
+  const { classData } = useClassrooms();
   const studentPath = studentProgressPath(classId, enrollmentId);
   const path = `${studentPath}/quizzes/${encodeURIComponent(quizId)}`;
   const controls = useInstructorParams("attemptPage");
@@ -45,7 +45,7 @@ function StudentQuizHistory({ classId, enrollmentId, quizId }) {
   ];
   return <div className="mx-auto max-w-5xl">
     <StudentReportHeader classId={classId}
-      className={data?.className ?? classes.find((item) => item.id === classId)?.name}
+      className={data?.className ?? classData(classId).classroom?.name}
       title={data?.quiz.title ?? text("Lịch sử lượt nộp quiz")}>
       {data && <InstructorLink className="btn-secondary"
         to={progressResultsPath(classId, "quizzes", quizId)}>{text("Kết quả của lớp")}</InstructorLink>}

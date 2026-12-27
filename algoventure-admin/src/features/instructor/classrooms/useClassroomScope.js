@@ -1,29 +1,19 @@
+import { useMemo } from "react";
+import { useText } from "../../../preferences/preferencesContext";
 import { useInstructorParams } from "../workspace/useInstructorParams";
 import { useClassrooms } from "../workspace/useClassrooms";
+import { classroomLabels } from "./classroomLabels";
 
 export function useClassroomScope() {
-  const { params, set } = useInstructorParams();
-  const { classes, students, assignments, quizzes } = useClassrooms();
-  const requested = params.get("classId");
-  const classroom = classes.find((item) => item.id === requested);
-  const invalid = Boolean(requested && !classroom);
-  const rows = students.filter(
-    (item) => !requested || item.classId === classroom?.id,
-  );
-  const sets = assignments.filter(
-    (item) => !requested || item.classId === classroom?.id,
-  );
-  const select = (value) => set("classId", value, true);
+  const text = useText();
+  const controls = useInstructorParams();
+  const state = useClassrooms();
+  const selected = controls.params.get("classId") ?? "";
+  const { classroom, students, assignments, quizzes } = selected ? state.classData(selected) : state;
+  const labels = useMemo(() => classroomLabels(state.classes, text), [state.classes, text]);
   return {
-    classes,
-    classroom,
-    rows,
-    sets,
-    quizzes: quizzes.filter(
-      (item) => !requested || item.classId === classroom?.id,
-    ),
-    invalid,
-    selected: requested ?? "",
-    select,
+    classes: state.classes, labels, classroom, rows: students, assignments, quizzes, selected, controls,
+    invalid: Boolean(selected && !classroom),
+    select: (value) => controls.set("classId", value, true),
   };
 }

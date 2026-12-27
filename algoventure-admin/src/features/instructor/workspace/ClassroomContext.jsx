@@ -1,6 +1,7 @@
 import { useText } from "../../../preferences/preferencesContext";
 import { useEffect, useMemo } from "react";
 import { ClassroomContext } from "./useClassrooms";
+import { buildClassIndex } from "./classIndex";
 import { refreshOnFocus } from "./refreshOnFocus";
 import { useAuth } from "../../../auth/useAuth";
 import { createCurriculum } from "../../../shared/curriculum/curriculumCatalog";
@@ -26,19 +27,19 @@ export function ClassroomProvider({ children }) {
   const { data, setData, error: stateLoadError, refresh } = useApiDataWithErrorToast(getInstructorState, null);
   const topics = data?.topics;
   const curriculum = useMemo(() => topics && createCurriculum(topics), [topics]);
+  const { classes, students, assignments, quizzes } = data ?? {};
+  const classIndex = useMemo(() => classes && buildClassIndex({ classes, students, assignments, quizzes }),
+    [classes, students, assignments, quizzes]);
   useEffect(() => refreshOnFocus(refresh), [refresh]);
   async function save(collection, saveRecord, values, id) {
     const result = await saveRecord(values, id);
     setData((previous) => {
       const records = previous[collection];
       const recordId = id ?? result.id;
-      const exists = records.some((item) => item.id === recordId);
-      return {
-        ...previous,
-        [collection]: exists
-          ? records.map((item) => (item.id === recordId ? result : item))
-          : [...records, result],
-      };
+      const index = records.findIndex(item => item.id === recordId);
+      const next = records.slice();
+      next[index < 0 ? next.length : index] = result;
+      return { ...previous, [collection]: next };
     });
     if (collection === "quizzes" && result.status === "Published") await refresh();
     return result;
@@ -73,29 +74,21 @@ export function ClassroomProvider({ children }) {
     await refresh();
     return assignment;
   }
-  if (!data)
-    return (
-      <div className="p-8">
-        {stateLoadError ? (
-          <p role="alert">
-            {text(stateLoadError)}{" "}
-            <button className="btn-secondary" onClick={refresh}>
-              {text("Thử lại")}
-            </button>
-          </p>
-        ) : (
-          <p role="status">{text("Đang tải dữ liệu lớp học…")}</p>
-        )}
-      </div>
-    );
+  const retry = stateLoadError && (
+    <div role="alert" className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+      <span>{text(stateLoadError)}</span>
+      <button className="btn-secondary" type="button" onClick={refresh}>{text("Thử lại")}</button>
+    </div>
+  );
+  if (!data) return <div className="p-8">{retry || <p role="status">{text("Đang tải dữ liệu lớp học…")}</p>}</div>;
   return (
     <ClassroomContext.Provider
       value={{
         ...data,
+        ...classIndex,
         ...curriculum,
         lessonName: (id) => text(curriculum.lessonName(id)),
         instructor: user,
-        stateLoadError,
         refresh,
         saveClass: (v, id) => save("classes", saveClassroom, v, id),
         saveAssignmentTemplate: (v, id) => save("assignmentTemplates", saveAssignmentTemplate, v, id),
@@ -111,6 +104,7 @@ export function ClassroomProvider({ children }) {
         markQuizClosed,
       }}
     >
+      {retry}
       {children}
     </ClassroomContext.Provider>
   );

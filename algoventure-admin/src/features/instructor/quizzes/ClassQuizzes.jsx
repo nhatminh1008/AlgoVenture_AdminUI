@@ -14,12 +14,12 @@ import ClassWorkArchiveFilter from "../workspace/ClassWorkArchiveFilter";
 
 export default function ClassQuizzes({ classId }) {
   const text = useText();
-  const { classes, quizzes, removeQuiz } = useClassrooms();
-  const classroom = classes.find((item) => item.id === classId);
+  const { classData, quizzes, removeQuiz } = useClassrooms();
+  const { classroom, quizzes: classQuizzes } = classData(classId);
   const controls = useInstructorParams("quizPage");
   const showArchived = controls.params.get("archived") === "1";
-  const rows = quizzes.filter(quiz => (!classId || quiz.classId === classId) &&
-    (classroom?.archivedAt || Boolean(quiz.archivedAt) === showArchived));
+  const rows = classroom?.archivedAt ? classQuizzes :
+    (classId ? classQuizzes : quizzes).filter(quiz => Boolean(quiz.archivedAt) === showArchived);
   const addQuizPath = classroom && !classroom.archivedAt && !showArchived
     ? `/instructor/quizzes?${new URLSearchParams({ classId })}` : null;
   const pagination = usePagination(rows, classId, controls);
@@ -31,7 +31,7 @@ export default function ClassQuizzes({ classId }) {
         {quiz.description && <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-500 wrap-anywhere">{quiz.description}</p>}
       </>,
     },
-    ...(!classId ? [{ key: "class", title: text("Lớp học"), render: (quiz) => classes.find((item) => item.id === quiz.classId)?.name }] : []),
+    ...(!classId ? [{ key: "class", title: text("Lớp học"), render: (quiz) => classData(quiz.classId).classroom?.name }] : []),
     { key: "questions", title: text("Số câu hỏi"), render: (quiz) => quiz.questions.length },
     { key: "points", title: text("Tổng điểm"), render: (quiz) => quiz.questions.reduce((sum, question) => sum + question.points, 0) },
     { key: "due", title: text("Hạn hoàn thành"), render: (quiz) => dueLabel(quiz) || text("Chưa đặt") },

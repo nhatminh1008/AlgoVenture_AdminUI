@@ -22,10 +22,11 @@ import { buildChallengeTemplate } from "./challengeTemplate";
 
 const MAX_LESSONS = 25;
 
-export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, initialClassId, existing, templateMode = false }) {
+export default function ChallengeEditor({ initialClassId, existing, templateMode = false }) {
   const text = useText();
   const toast = useActionToast();
-  const { topics, lessonName, students, instructor, sortPolicies, duplicateAssignmentTemplate, deliverAssignment, refresh } = useClassrooms();
+  const { topics, lessonName, classes, classData, activeClasses, instructor, sortPolicies,
+    saveAssignmentTemplate, duplicateAssignmentTemplate, deliverAssignment, refresh } = useClassrooms();
   const { finish } = useInstructorNavigation();
   const [form, setForm] = useState(
     () =>
@@ -52,9 +53,7 @@ export default function ChallengeEditor({ classes = [], saveAssignmentTemplate, 
     .filter((topic) => topic.lessons.some(([id]) => existing?.lessonIds.includes(id)))
     .map((topic) => topic.id));
   const classId = form.classId;
-  const classroom = classes.find(item => item.id === classId);
-  const activeClasses = classes.filter((item) => !item.archivedAt);
-  const roster = students.filter((student) => student.classId === classId);
+  const { classroom, students: roster } = classData(classId);
   const eligible = eligibleStudentIds(roster);
   const selected = selectedStudentIds(eligible, selection);
   const lessonGroups = topics.filter((topic) => topicIds.includes(topic.id));

@@ -1,12 +1,9 @@
 import { useActionToast } from "../../../shared/components/useActionToast";
 import InstructorBackLink from "../workspace/InstructorBackLink";
-import { useInstructorParams } from "../workspace/useInstructorParams";
 import { Archive, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useText } from "../../../preferences/preferencesContext";
-import Pagination from "../../../shared/components/Pagination";
-import RecordTable from "../../../shared/components/RecordTable";
-import { usePagination } from "../../../shared/hooks/usePagination";
+import TemplateTable from "../workspace/TemplateTable";
 import { PageHeader } from "../workspace/PageHeader";
 import { useClassrooms } from "../workspace/useClassrooms";
 import InstructorLink from "../workspace/InstructorLink";
@@ -16,11 +13,6 @@ export default function ChallengeList() {
   const toast = useActionToast();
   const { assignmentTemplates, lessonName, removeAssignmentTemplate } = useClassrooms();
   const [deletingId, setDeletingId] = useState(null);
-  const controls = useInstructorParams("page");
-  const query = controls.params.get("q") ?? "";
-  const search = query.trim().toLocaleLowerCase("vi");
-  const matchingTemplates = assignmentTemplates.filter((template) => template.title.toLocaleLowerCase("vi").includes(search));
-  const pagination = usePagination(matchingTemplates, search, controls);
 
   async function remove(item) {
     const prompt = item.locked
@@ -79,18 +71,7 @@ export default function ChallengeList() {
         </InstructorLink>
       </PageHeader>
       <section className="panel overflow-hidden" aria-label={text("Danh sách bộ thử thách")}>
-        <div className="instructor-compact-panel border-b border-portal-line p-5">
-          <input className="field sm:max-w-sm" type="search" value={query} onChange={(event) => controls.set("q", event.target.value, true)}
-            placeholder={text("Tìm bộ thử thách")} aria-label={text("Tìm bộ thử thách")} />
-        </div>
-        {matchingTemplates.length ? (
-          <RecordTable label={text("Danh sách bộ thử thách")} columns={columns} rows={pagination.items} />
-        ) : (
-          <p className="p-8 text-center text-sm text-portal-muted">
-            {text(search ? "Không tìm thấy bộ thử thách phù hợp" : "Chưa có bộ thử thách")}
-          </p>
-        )}
-        <Pagination pagination={pagination} />
+        <TemplateTable label={text("Danh sách bộ thử thách")} templates={assignmentTemplates} columns={columns} />
       </section>
     </div>
   );

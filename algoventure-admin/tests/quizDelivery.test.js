@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { pendingDelivery } from "../src/features/instructor/assignments/deliveryIntent.js";
+import { buildClassIndex } from "../src/features/instructor/workspace/classIndex.js";
 import { instructorSearchChange } from "../src/features/instructor/workspace/useInstructorParams.js";
 
 async function workspaceServer(t) {
@@ -16,7 +17,7 @@ async function workspaceServer(t) {
       name: "workspace-fixture",
       load(id) {
         if (id.endsWith("/shared/hooks/useApiDataWithErrorToast.js")) return `
-          export const state = { data: { quizzes: [] } };
+          export const state = { data: { classes: [], students: [], assignments: [], quizzes: [] } };
           export function useApiDataWithErrorToast(load) {
             return {
               data: state.data,
@@ -55,10 +56,11 @@ test("remounting a quiz with a changed roster offers replay before another deliv
   };
   globalThis.window = { history: { state: {} }, sessionStorage };
   t.after(() => { delete globalThis.window; });
-  const workspace = {
+  const workspace = buildClassIndex({
     classes: [{ id: "math", name: "Math" }, { id: "science", name: "Science" }],
     students: ["a", "b", "new"].map(id => ({ id, userId: id, classId: "math", name: id })),
-  };
+    assignments: [], quizzes: [],
+  });
   const mount = search => renderToStaticMarkup(
     createElement(AuthSessionContext.Provider, { value: { user: { id: "teacher" } } },
       createElement(ClassroomContext.Provider, { value: workspace },

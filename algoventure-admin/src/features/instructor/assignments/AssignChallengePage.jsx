@@ -4,15 +4,13 @@ import { useParams } from "react-router-dom";
 import { Send } from "lucide-react";
 import { useAuth } from "../../../auth/useAuth";
 import { useText } from "../../../preferences/preferencesContext";
-import Pagination from "../../../shared/components/Pagination";
-import RecordTable from "../../../shared/components/RecordTable";
+import TemplateTable from "../workspace/TemplateTable";
 import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithErrorToast";
-import { usePagination } from "../../../shared/hooks/usePagination";
 import { PageHeader } from "../workspace/PageHeader";
 import InstructorBackLink from "../workspace/InstructorBackLink";
+import InstructorLink from "../workspace/InstructorLink";
 import { useInstructorNavigation } from "../workspace/useInstructorNavigation";
 import { useClassrooms } from "../workspace/useClassrooms";
-import InstructorLink from "../workspace/InstructorLink";
 import { useInstructorParams } from "../workspace/useInstructorParams";
 import { getDeliveredRecipientIds } from "../workspace/instructorWorkspaceService";
 import { pendingDelivery } from "./deliveryIntent";
@@ -32,9 +30,8 @@ function ChallengeDelivery({ classroomId }) {
   const text = useText();
   const toast = useActionToast();
   const { user } = useAuth();
-  const { classes, students, assignmentTemplates, lessonName, deliverAssignment, refresh } = useClassrooms();
-  const classroom = classes.find((item) => item.id === classroomId);
-  const roster = students.filter((student) => student.classId === classroomId);
+  const { classData, assignmentTemplates, lessonName, deliverAssignment, refresh } = useClassrooms();
+  const { classroom, students: roster } = classData(classroomId);
   const { open, finish } = useInstructorNavigation();
   const controls = useInstructorParams("page");
   const stepTemplate = controls.params.get("template");
@@ -43,15 +40,11 @@ function ChallengeDelivery({ classroomId }) {
   const [recipientUserIds, setRecipientUserIds] = useState(null);
   const [settings, setSettings] = useState({ due: "" });
   const due = settings.due;
-  const query = controls.params.get("q") ?? "";
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderErrors, setOrderErrors] = useState({});
   const submitting = useRef(false);
   const stepStart = useRef(null);
   const selected = assignmentTemplates.find((item) => item.id === assignmentTemplateId);
-  const search = query.trim().toLocaleLowerCase("vi");
-  const matchingTemplates = assignmentTemplates.filter((item) => item.title.toLocaleLowerCase("vi").includes(search));
-  const pagination = usePagination(matchingTemplates, search, controls);
   const showRecipients = Boolean(stepTemplate && selected);
   const deadline = useClassroomDeadline(settings, showRecipients);
   const loadRecipients = useCallback(
@@ -169,21 +162,8 @@ function ChallengeDelivery({ classroomId }) {
         </form>
       ) : (
         <section className="panel overflow-hidden" aria-label={text("Chọn bộ thử thách", "Select a challenge set")}>
-          <div className="instructor-compact-panel flex flex-wrap items-center justify-between gap-3 p-5">
-            <h2 className="font-semibold">{text("Chọn bộ thử thách", "Select a challenge set")}</h2>
-            <input className="field sm:max-w-xs" type="search" value={query}
-              aria-label={text("Tìm bộ thử thách")} placeholder={text("Tìm bộ thử thách")}
-              onChange={(event) => controls.set("q", event.target.value, true)} />
-          </div>
-          {matchingTemplates.length ? (
-            <RecordTable label={text("Chọn bộ thử thách", "Select a challenge set")} columns={columns} rows={pagination.items} />
-          ) : (
-            <div className="px-5 pb-5">
-              <p className="text-sm text-portal-muted">{text(search ? "Không tìm thấy bộ thử thách phù hợp" : "Chưa có bộ thử thách")}</p>
-              {!assignmentTemplates.length && <InstructorLink to="/instructor/challenges" className="btn-secondary mt-3">{text("Bộ thử thách")}</InstructorLink>}
-            </div>
-          )}
-          <Pagination pagination={pagination} />
+          <TemplateTable choosing label={text("Chọn bộ thử thách", "Select a challenge set")}
+            templates={assignmentTemplates} columns={columns} />
           <div className="instructor-action-bar flex justify-end border-t border-slate-200 p-5">
             <InstructorBackLink plain className="btn-secondary">{text("Hủy", "Cancel")}</InstructorBackLink>
             <button type="button" className="btn-primary" disabled={!selected} onClick={next}>{text("Chọn sinh viên", "Select students")}</button>

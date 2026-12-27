@@ -1,24 +1,28 @@
+import { lazy } from "react";
 import { useText } from "../preferences/preferencesContext";
 import { Routes, Route, Navigate, Link, useLocation, useParams } from "react-router-dom";
 import InstructorLayout from "../layouts/InstructorLayout";
 import InstructorWorkspace from "../features/instructor/workspace/InstructorWorkspace";
-import ChallengeSetsPage from "../features/instructor/assignments/ChallengeSetsPage";
-import AssignChallengePage from "../features/instructor/assignments/AssignChallengePage";
-import StudentProgressPage from "../features/instructor/reports/StudentProgressPage";
-import ProgressResultPage from "../features/instructor/reports/ProgressResultPage";
-import StudentProgressDetailPage, { StudentAssignmentPage } from "../features/instructor/reports/StudentProgressDetailPage";
-import StudentQuizHistoryPage from "../features/instructor/reports/StudentQuizHistoryPage";
-import StudentPracticeHistoryPage from "../features/instructor/reports/StudentPracticeHistoryPage";
 import { studentAssignmentPath } from "../features/instructor/reports/progressService";
 import { instructorActivePath, instructorDestination } from "../features/instructor/workspace/useInstructorNavigation";
-import ResultsExportPage from "../features/instructor/reports/ResultsExportPage";
 import InstructorClassroomsPage from "../features/instructor/classrooms/InstructorClassroomsPage";
-import ClassroomFormPage from "../features/instructor/classrooms/ClassroomFormPage";
-import ClassroomDetailPage from "../features/instructor/classrooms/ClassroomDetailPage";
-import InstructorQuizzesPage from "../features/instructor/quizzes/InstructorQuizzesPage";
-import QuizEditorPage from "../features/instructor/quizzes/QuizEditorPage";
-import QuizDetailPage from "../features/instructor/quizzes/QuizDetailPage";
-import QuizTemplateDeliveryPage from "../features/instructor/quizzes/QuizTemplateDeliveryPage";
+
+const ClassroomFormPage = lazy(() => import("../features/instructor/classrooms/ClassroomFormPage"));
+const ClassroomDetailPage = lazy(() => import("../features/instructor/classrooms/ClassroomDetailPage"));
+const ChallengeSetsPage = lazy(() => import("../features/instructor/assignments/ChallengeSetsPage"));
+const AssignChallengePage = lazy(() => import("../features/instructor/assignments/AssignChallengePage"));
+const InstructorQuizzesPage = lazy(() => import("../features/instructor/quizzes/InstructorQuizzesPage"));
+const QuizEditorPage = lazy(() => import("../features/instructor/quizzes/QuizEditorPage"));
+const QuizDetailPage = lazy(() => import("../features/instructor/quizzes/QuizDetailPage"));
+const QuizTemplateDeliveryPage = lazy(() => import("../features/instructor/quizzes/QuizTemplateDeliveryPage"));
+const StudentProgressPage = lazy(() => import("../features/instructor/reports/StudentProgressPage"));
+const ProgressResultPage = lazy(() => import("../features/instructor/reports/ProgressResultPage"));
+const loadProgressDetail = () => import("../features/instructor/reports/StudentProgressDetailPage");
+const StudentProgressDetailPage = lazy(loadProgressDetail);
+const StudentAssignmentPage = lazy(async () => ({ default: (await loadProgressDetail()).StudentAssignmentPage }));
+const StudentQuizHistoryPage = lazy(() => import("../features/instructor/reports/StudentQuizHistoryPage"));
+const StudentPracticeHistoryPage = lazy(() => import("../features/instructor/reports/StudentPracticeHistoryPage"));
+const ResultsExportPage = lazy(() => import("../features/instructor/reports/ResultsExportPage"));
 
 function InstructorRoutes() {
   const text = useText();

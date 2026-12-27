@@ -19,11 +19,8 @@ export default function QuizDetailPage() {
   const text = useText();
   const { classId, quizId } = useParams();
   const location = useLocation();
-  const { classes, quizzes } = useClassrooms();
-  const classroom = classes.find((item) => item.id === classId);
-  const quiz = quizzes.find(
-    (item) => item.id === quizId && item.classId === classId,
-  );
+  const { classroom, quizzes } = useClassrooms().classData(classId);
+  const quiz = quizzes.find(item => item.id === quizId);
   if (classroom && !quiz) return <Navigate replace to={quizTemplatePath(quizId, "edit", classId)} />;
   if (!classroom)
     return (

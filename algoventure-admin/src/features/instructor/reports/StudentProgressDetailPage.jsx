@@ -43,14 +43,14 @@ export default function StudentProgressDetailPage() {
 
 function StudentProgressDetail({ classId, enrollmentId }) {
   const text = useText();
-  const { classes } = useClassrooms();
+  const { classData } = useClassrooms();
   const path = studentProgressPath(classId, enrollmentId);
   const quizId = useInstructorParams().params.get("quizId");
   const request = useApiDataWithErrorToast(useCallback(() => getStudentProgress(path, quizId), [path, quizId]), null);
   const report = request.data;
   return <div className="progress-detail mx-auto max-w-6xl">
     <StudentReportHeader classId={classId}
-      className={report?.className ?? classes.find((item) => item.id === classId)?.name}
+      className={report?.className ?? classData(classId).classroom?.name}
       title={report?.student.name ?? text("Chi tiết tiến độ sinh viên")} />
     <ReportLoad request={request}>
       {(data) => <>
@@ -226,7 +226,7 @@ function PracticeItemLink({ item, name, path }) {
 function StudentAssignment({ classId, enrollmentId, assignmentId }) {
   const reportTime = useReportTime();
   const text = useText();
-  const { classes, lessonName } = useClassrooms();
+  const { classData, lessonName } = useClassrooms();
   const assignmentPath = studentAssignmentPath(classId, enrollmentId, assignmentId);
   const request = useApiDataWithErrorToast(useCallback(() => getStudentAssignment(assignmentPath), [assignmentPath]), null);
   const data = request.data;
@@ -241,7 +241,7 @@ function StudentAssignment({ classId, enrollmentId, assignmentId }) {
   ];
   return <div className="mx-auto max-w-5xl">
     <StudentReportHeader classId={classId}
-      className={data?.className ?? classes.find((item) => item.id === classId)?.name}
+      className={data?.className ?? classData(classId).classroom?.name}
       title={data?.assignment.title ?? text("Bộ thử thách")} />
     <ReportLoad request={request}>{({ student, assignment, items }) => {
       const rows = items.map((item) => ({ ...item, id: item.lessonId }));

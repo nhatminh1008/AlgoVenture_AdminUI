@@ -40,12 +40,12 @@ function QuizDeliveryForm({ templateId, classId, selectClass, templates, setting
   const text = useText();
   const toast = useActionToast();
   const { user } = useAuth();
-  const { classes, students, deliverQuizTemplate, refresh } = useClassrooms();
+  const { classData, activeClasses, deliverQuizTemplate, refresh } = useClassrooms();
   const { finish } = useInstructorNavigation();
   const { data, loading, error, refresh: refreshTemplates } = templates;
   const template = data.find(item => item.id === templateId);
-  const activeClasses = classes.filter(item => !item.archivedAt);
-  const classroom = activeClasses.find(item => item.id === classId);
+  const { classroom: current, students: roster } = classData(classId);
+  const classroom = current?.archivedAt ? undefined : current;
   const [selection, setSelection] = useState(null);
   function readPending(room) {
     if (!room || !user?.id) return null;
@@ -59,7 +59,6 @@ function QuizDeliveryForm({ templateId, classId, selectClass, templates, setting
   const [pending, setPending] = useState(() => readPending(classId));
   const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
-  const roster = students.filter(student => student.classId === classId);
   const eligible = eligibleStudentIds(roster);
   const recipients = selectedStudentIds(eligible, selection);
   const validation = template ? validateQuizTemplate(template) : "";

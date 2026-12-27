@@ -3,7 +3,6 @@ import { translateToEnglish } from "./english";
 export const PreferencesContext = createContext({ language: "vi", theme: "light" });
 export const usePreferences = () => useContext(PreferencesContext);
 export const useLocale = () => usePreferences().language === "en" ? "en-US" : "vi-VN";
-export function useText() {
-  const { language } = usePreferences();
-  return (vi, en) => language === "en" ? en ?? translateToEnglish(vi) : vi;
-}
+const vietnamese = vi => vi;
+const english = (vi, en) => en ?? translateToEnglish(vi);
+export const useText = () => usePreferences().language === "en" ? english : vietnamese;

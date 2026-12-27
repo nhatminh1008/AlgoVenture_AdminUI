@@ -6,6 +6,7 @@ import InstructorBackLink from "../workspace/InstructorBackLink";
 import { PageHeader } from "../workspace/PageHeader";
 import { StudentIdentity } from "../classrooms/StudentIdentity";
 import { useReportDate, useReportTime } from "./reportTime";
+import "./StudentProgress.css";
 
 const practiceLabels = {
   NOT_STARTED: ["Chưa làm", "Not started"],

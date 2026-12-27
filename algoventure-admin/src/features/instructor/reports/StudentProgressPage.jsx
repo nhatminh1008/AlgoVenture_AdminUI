@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { memo, useCallback, useEffect, useMemo } from "react";
 import { AlertCircle, Search } from "lucide-react";
 import { useText } from "../../../preferences/preferencesContext";
 import Pagination from "../../../shared/components/Pagination";
@@ -6,19 +6,15 @@ import RecordTable from "../../../shared/components/RecordTable";
 import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithErrorToast";
 import { usePagination } from "../../../shared/hooks/usePagination";
 import ClassroomFilter from "../classrooms/ClassroomFilter";
-import { classroomLabels } from "../classrooms/classroomLabels";
 import { useClassroomScope } from "../classrooms/useClassroomScope";
-import { useClassrooms } from "../workspace/useClassrooms";
 import InstructorBackLink from "../workspace/InstructorBackLink";
 import InstructorLink from "../workspace/InstructorLink";
 import { PageHeader } from "../workspace/PageHeader";
-import { useInstructorParams } from "../workspace/useInstructorParams";
 import { filterStudents } from "./filterStudents";
 import { DueDate, QuizScore, RecordStatus, ReportLoad } from "./ProgressReporting";
 import { getAssignmentResults, getQuizResults, studentDetailsPath } from "./progressService";
 import { workOptions } from "./workOptions";
 import { useReportDate, useReportTime } from "./reportTime";
-import "./StudentProgress.css";
 
 const kinds = [
   ["assignments", "Bộ thử thách", "Challenge sets"],
@@ -28,24 +24,22 @@ const kinds = [
 export default function StudentProgressPage() {
   const text = useText();
   const scope = useClassroomScope();
-  const controls = useInstructorParams();
+  const { controls } = scope;
   const { params, page, setPage, update } = controls;
   const kind = kinds.find(([value]) => value === params.get("tab"))?.[0] ?? "assignments";
   const query = params.get("q") ?? "";
   const workId = params.get("workId") ?? "";
-  const works = (kind === "assignments" ? scope.sets : scope.quizzes).filter((work) => work.status !== "Draft");
-  const selected = kind && works.find((work) => work.id === workId);
-  const reportDate = useReportDate();
-  const options = workOptions(works, classroomLabels(scope.classes, text));
-  const allWorkLabel = kind === "assignments"
-    ? text("Tất cả bộ thử thách", "All challenge sets")
-    : text("Tất cả quiz", "All quizzes");
+  const records = scope[kind];
+  const works = useMemo(() => records.filter(work => work.status !== "Draft"), [records]);
+  const selected = workId && works.find(work => work.id === workId);
 
   useEffect(() => {
     if (workId && !selected) update({ workId: "" }, ["studentPage"]);
   }, [workId, selected, update]);
 
-  const pagination = usePagination(filterStudents(scope.rows, query), scope.selected, controls);
+  // Work-specific results are already searched and paginated by the server.
+  const rows = useMemo(() => selected ? [] : filterStudents(scope.rows, query), [scope.rows, query, selected]);
+  const pagination = usePagination(rows, scope.selected, controls);
   const tableSearch = params.toString();
   return <div className="mx-auto max-w-6xl">
     <InstructorBackLink />
@@ -69,30 +63,41 @@ export default function StudentProgressPage() {
             {text(vi, en)}
           </button>)}
         </div>
-        {kind && <label className="progress-work">
+        <label className="progress-work">
           <span className="sr-only">{text("Chọn bài", "Select work")}</span>
           <select className="field" value={selected?.id ?? ""} onChange={(event) => controls.set("workId", event.target.value, true)}>
-            <option value="">{options.length ? allWorkLabel : text("Chưa có bài được giao", "No assigned work")}</option>
-            {options.map(({ work, classroom, occurrence, deliveryId }) => (
-              <option key={work.id} value={work.id}>
-                {[work.title, classroom, work.due ? reportDate(work.due) : text("Chưa đặt hạn"),
-                work.dueTime && work.dueTime.slice(0, 5) + " (UTC+7)",
-                occurrence && text(`Lần giao ${occurrence}`, `Delivery ${occurrence}`),
-                deliveryId && text(`Mã giao ${deliveryId}`, `Delivery ID ${deliveryId}`)].filter(Boolean).join(" · ")}
-              </option>
-            ))}
+            <WorkChoices works={works} kind={kind} classNames={scope.labels} />
           </select>
-        </label>}
+        </label>
       </div>
       {scope.invalid ? <p role="alert" className="p-5">{text("Không tìm thấy lớp bạn phụ trách.")}</p>
         : selected ? <WorkRows key={`${kind}/${selected.id}`}
-          work={selected} kind={kind} page={page} setPage={setPage} query={query.trim()} tableSearch={tableSearch} />
-          : <ProgressTable rows={pagination.items} kind={kind} pagination={pagination} tableSearch={tableSearch} />}
+          work={selected} kind={kind} page={page} setPage={setPage} query={query.trim()} tableSearch={tableSearch} classNames={scope.labels} />
+          : <ProgressTable rows={pagination.items} kind={kind} pagination={pagination} tableSearch={tableSearch} classNames={scope.labels} />}
     </section>
   </div>;
 }
 
-function WorkRows({ work, kind, page, setPage, query, tableSearch }) {
+const WorkChoices = memo(function WorkChoices({ works, kind, classNames }) {
+  const text = useText();
+  const reportDate = useReportDate();
+  const allWorkLabel = kind === "assignments"
+    ? text("Tất cả bộ thử thách", "All challenge sets")
+    : text("Tất cả quiz", "All quizzes");
+  return <>
+    <option value="">{works.length ? allWorkLabel : text("Chưa có bài được giao", "No assigned work")}</option>
+    {workOptions(works, classNames).map(({ work, classroom, occurrence, deliveryId }) => (
+      <option key={work.id} value={work.id}>
+        {[work.title, classroom, work.due ? reportDate(work.due) : text("Chưa đặt hạn"),
+        work.dueTime && work.dueTime.slice(0, 5) + " (UTC+7)",
+        occurrence && text(`Lần giao ${occurrence}`, `Delivery ${occurrence}`),
+        deliveryId && text(`Mã giao ${deliveryId}`, `Delivery ID ${deliveryId}`)].filter(Boolean).join(" · ")}
+      </option>
+    ))}
+  </>;
+});
+
+function WorkRows({ work, kind, page, setPage, query, tableSearch, classNames }) {
   const text = useText();
   const { classId, id } = work;
   const getResults = kind === "quizzes" ? getQuizResults : getAssignmentResults;
@@ -101,19 +106,17 @@ function WorkRows({ work, kind, page, setPage, query, tableSearch }) {
   return <ReportLoad request={request}>{(data) => <>
     <ProgressTable rows={data.items.map(({ student, assignment, quiz }) => ({
       ...student, id: student.enrollmentId, classId, assignment, quiz,
-    }))} kind={kind} workId={id} pagination={{ ...data, setPage }} tableSearch={tableSearch} />
+    }))} kind={kind} workId={id} pagination={{ ...data, setPage }} tableSearch={tableSearch} classNames={classNames} />
     {page > 0 && !data.items.length && <button type="button" className="btn-secondary m-4" onClick={() => setPage(0)}>
       {text("Về trang đầu")}
     </button>}
   </>}</ReportLoad>;
 }
 
-function ProgressTable({ rows, kind, workId, pagination, tableSearch }) {
+function ProgressTable({ rows, kind, workId, pagination, tableSearch, classNames }) {
   const text = useText();
   const reportTime = useReportTime();
   const reportDate = useReportDate();
-  const { classes } = useClassrooms();
-  const classNames = classroomLabels(classes, text);
 
   const columns = [
     {

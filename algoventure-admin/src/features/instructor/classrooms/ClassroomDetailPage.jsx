@@ -23,17 +23,14 @@ import ClassWorkArchiveFilter from "../workspace/ClassWorkArchiveFilter";
 export default function ClassroomDetailPage() {
   const text = useText();
   const { classId } = useParams();
-  const { classes, students, assignments } = useClassrooms();
-  const classroom = classes.find((item) => item.id === classId);
-  const members = students.filter((item) => item.classId === classId);
+  const { classroom, students: members, assignments } = useClassrooms().classData(classId);
   const controls = useInstructorParams();
   const { params } = controls;
   const query = params.get("q") ?? "";
   const membersPage = usePagination(filterStudents(members, query), classId, controls);
   const setsControls = useInstructorParams("setsPage");
   const showArchived = setsControls.params.get("archived") === "1";
-  const sets = assignments.filter((item) => item.classId === classId &&
-    (classroom?.archivedAt || Boolean(item.archivedAt) === showArchived));
+  const sets = classroom?.archivedAt ? assignments : assignments.filter(item => Boolean(item.archivedAt) === showArchived);
   const setsPage = usePagination(sets, classId, setsControls);
   const memberColumns = [
     { key: "name", title: text("Sinh viên"), layout: "primary", render: (member) => <StudentIdentity name={member.name} /> },

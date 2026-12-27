@@ -4,14 +4,14 @@ import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
 import { RequireRole, HomeRedirect } from "./auth/RequireRole";
 import LoginPage from "./auth/LoginPage";
-import { VerifyEmailPage } from "./auth/RegistrationPages";
-import ForgotPasswordPage from "./auth/ForgotPasswordPage";
-import GoogleOnboardingPage from "./auth/GoogleOnboardingPage";
-import ProfilePage from "./features/profile/ProfilePage";
-import ProfileLayout from "./layouts/ProfileLayout";
 import { ActionToastProvider } from "./shared/components/ActionToast";
 import { adminRoutes } from "./routes/AdminRoutes";
 
+const VerifyEmailPage = lazy(async () => ({ default: (await import("./auth/RegistrationPages")).VerifyEmailPage }));
+const ForgotPasswordPage = lazy(() => import("./auth/ForgotPasswordPage"));
+const GoogleOnboardingPage = lazy(() => import("./auth/GoogleOnboardingPage"));
+const ProfilePage = lazy(() => import("./features/profile/ProfilePage"));
+const ProfileLayout = lazy(() => import("./layouts/ProfileLayout"));
 const InstructorRoutes = lazy(() => import("./routes/InstructorRoutes"));
 
 function App() {

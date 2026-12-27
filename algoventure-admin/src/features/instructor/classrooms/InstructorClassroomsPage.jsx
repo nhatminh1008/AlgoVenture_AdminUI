@@ -12,16 +12,16 @@ import { PageHeader } from "../workspace/PageHeader";
 
 export default function InstructorClassroomsPage() {
   const text = useText();
-  const { classes, students, assignments, assignmentTemplates, quizzes } = useClassrooms();
+  const { classes, classData, enrollmentCount, assignmentTemplates, quizzes } = useClassrooms();
   const controls = useInstructorParams("page");
   const { params, set, update } = controls;
   const query = params.get("q") ?? "";
+  const search = query.trim().toLocaleLowerCase();
   const level = params.get("level") ?? "all";
-  const filtered = classes.filter((item) =>
+  const filtered = !search && level === "all" ? classes : classes.filter((item) =>
     (level === "all" || item.level === level) &&
-    `${item.name} ${item.description}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+    (!search || `${item.name} ${item.description}`.toLocaleLowerCase().includes(search)),
   );
-  const classIds = new Set(classes.map((item) => item.id));
   const hasFilters = query || level !== "all";
   const clearFilters = () => update({ q: "", level: "" }, ["page"]);
   const pagination = usePagination(filtered, null, controls);
@@ -40,8 +40,11 @@ export default function InstructorClassroomsPage() {
       key: "level", title: text("Mức độ"),
       render: (item) => <span className="class-level" data-level={item.level}>{text(getLevel(item.level)?.label ?? item.level)}</span>,
     },
-    { key: "members", title: text("Sinh viên"), render: (item) => students.filter((student) => student.classId === item.id).length },
-    { key: "sets", title: text("Bộ bài"), render: (item) => [...assignments, ...quizzes].filter((set) => set.classId === item.id).length },
+    { key: "members", title: text("Sinh viên"), render: (item) => classData(item.id).students.length },
+    { key: "sets", title: text("Bộ bài"), render: (item) => {
+      const { assignments, quizzes } = classData(item.id);
+      return assignments.length + quizzes.length;
+    } },
     {
       key: "actions", title: text("Thao tác"), layout: "actions",
       render: (item) => (
@@ -57,7 +60,7 @@ export default function InstructorClassroomsPage() {
       <PageHeader title={text("Lớp của tôi")}><InstructorLink to="/instructor/classes/new" className="btn-primary"><Plus size={17} />{text("Tạo lớp mới")}</InstructorLink></PageHeader>
       <WorkspaceStats linkComponent={InstructorLink} items={[
         { label: text("Lớp học"), value: classes.length, icon: <GraduationCap /> },
-        { label: text("Sinh viên"), value: students.filter((student) => classIds.has(student.classId)).length, icon: <Users />, to: "/instructor/progress" },
+        { label: text("Sinh viên"), value: enrollmentCount, icon: <Users />, to: "/instructor/progress" },
         { label: text("Bộ thử thách đã tạo", "Challenge sets created"), value: assignmentTemplates.length, icon: <BookOpen />, to: "/instructor/challenges" },
         { label: text("Bộ quiz đã tạo", "Quizzes created"), value: quizzes.length, icon: <ListChecks />, to: "/instructor/quizzes?scope=all" },
       ]} />
