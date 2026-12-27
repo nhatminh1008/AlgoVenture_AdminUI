@@ -6,6 +6,7 @@ import RecordTable from "../../../shared/components/RecordTable";
 import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithErrorToast";
 import { usePagination } from "../../../shared/hooks/usePagination";
 import ClassroomFilter from "../classrooms/ClassroomFilter";
+import { classroomLabels } from "../classrooms/classroomLabels";
 import { useClassroomScope } from "../classrooms/useClassroomScope";
 import { useClassrooms } from "../workspace/useClassrooms";
 import InstructorBackLink from "../workspace/InstructorBackLink";
@@ -14,7 +15,8 @@ import { PageHeader } from "../workspace/PageHeader";
 import { useInstructorParams } from "../workspace/useInstructorParams";
 import { filterStudents } from "./filterStudents";
 import { DueDate, QuizScore, RecordStatus, ReportLoad } from "./ProgressReporting";
-import { getAssignmentResults, getQuizResults, studentProgressPath } from "./progressService";
+import { getAssignmentResults, getQuizResults, studentDetailsPath } from "./progressService";
+import { workOptions } from "./workOptions";
 import { useReportDate, useReportTime } from "./reportTime";
 import "./StudentProgress.css";
 
@@ -34,7 +36,7 @@ export default function StudentProgressPage() {
   const works = (kind === "assignments" ? scope.sets : scope.quizzes).filter((work) => work.status !== "Draft");
   const selected = kind && works.find((work) => work.id === workId);
   const reportDate = useReportDate();
-  const options = workOptions(works, new Map(scope.classes.map((item) => [item.id, item.name])));
+  const options = workOptions(works, classroomLabels(scope.classes, text));
   const allWorkLabel = kind === "assignments"
     ? text("Tất cả bộ thử thách", "All challenge sets")
     : text("Tất cả quiz", "All quizzes");
@@ -71,10 +73,12 @@ export default function StudentProgressPage() {
           <span className="sr-only">{text("Chọn bài", "Select work")}</span>
           <select className="field" value={selected?.id ?? ""} onChange={(event) => controls.set("workId", event.target.value, true)}>
             <option value="">{options.length ? allWorkLabel : text("Chưa có bài được giao", "No assigned work")}</option>
-            {options.map(({ work, classroom, occurrence }) => (
+            {options.map(({ work, classroom, occurrence, deliveryId }) => (
               <option key={work.id} value={work.id}>
                 {[work.title, classroom, work.due ? reportDate(work.due) : text("Chưa đặt hạn"),
-                occurrence && text(`Lần giao ${occurrence}`, `Delivery ${occurrence}`)].filter(Boolean).join(" · ")}
+                work.dueTime && work.dueTime.slice(0, 5) + " (UTC+7)",
+                occurrence && text(`Lần giao ${occurrence}`, `Delivery ${occurrence}`),
+                deliveryId && text(`Mã giao ${deliveryId}`, `Delivery ID ${deliveryId}`)].filter(Boolean).join(" · ")}
               </option>
             ))}
           </select>
@@ -86,25 +90,6 @@ export default function StudentProgressPage() {
           : <ProgressTable rows={pagination.items} kind={kind} pagination={pagination} tableSearch={tableSearch} />}
     </section>
   </div>;
-}
-
-function workOptions(works, classNames) {
-  const groups = new Map();
-  const options = works.map((work) => {
-    const key = JSON.stringify([work.title, work.classId, work.due || ""]);
-    const option = { work, classroom: classNames.get(work.classId) };
-    const group = groups.get(key) ?? [];
-    group.push(option);
-    groups.set(key, group);
-    return option;
-  });
-  for (const group of groups.values()) {
-    if (group.length < 2) continue;
-    // Sort by ID so the same delivery keeps its label when the class filter changes.
-    group.sort((a, b) => a.work.id.localeCompare(b.work.id))
-      .forEach((option, index) => { option.occurrence = index + 1; });
-  }
-  return options;
 }
 
 function WorkRows({ work, kind, page, setPage, query, tableSearch }) {
@@ -128,14 +113,7 @@ function ProgressTable({ rows, kind, workId, pagination, tableSearch }) {
   const reportTime = useReportTime();
   const reportDate = useReportDate();
   const { classes } = useClassrooms();
-  const classNames = new Map(classes.map((item) => [item.id, item.name]));
-
-  function studentDetailsPath(student, submittedOnly = false) {
-    const params = new URLSearchParams({ progressSearch: tableSearch, tab: kind });
-    if (workId) params.set(kind === "quizzes" ? "quizId" : "assignmentId", workId);
-    if (submittedOnly) params.set("filter", "submitted");
-    return `${studentProgressPath(student.classId, student.id)}?${params}`;
-  }
+  const classNames = classroomLabels(classes, text);
 
   const columns = [
     {
@@ -143,7 +121,7 @@ function ProgressTable({ rows, kind, workId, pagination, tableSearch }) {
       render: (student) => <div>
         <InstructorLink className="progress-student-link"
           aria-label={[student.name, student.email, classNames.get(student.classId)].filter(Boolean).join(" · ")}
-          to={studentDetailsPath(student)}>{student.name}</InstructorLink>
+          to={studentDetailsPath(student, kind, workId, tableSearch)}>{student.name}</InstructorLink>
         <p className="instructor-student-email">{student.email}</p>
       </div>,
     },
@@ -193,7 +171,7 @@ function ProgressTable({ rows, kind, workId, pagination, tableSearch }) {
   columns.push({
     key: "details", title: "", layout: "actions",
     render: (student) => <InstructorLink className="btn-row-action"
-      to={studentDetailsPath(student, kind === "quizzes")}
+      to={studentDetailsPath(student, kind, workId, tableSearch, true)}
       aria-label={`${detailsLabel} · ${student.name}`}>{detailsLabel}</InstructorLink>,
   });
 

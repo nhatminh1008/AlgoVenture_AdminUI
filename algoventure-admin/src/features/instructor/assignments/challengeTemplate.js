@@ -4,6 +4,10 @@ import { sortingLessons, startingOrderError } from "../../../shared/curriculum/s
 export const MIN_TIME_LIMIT_SECONDS = 30;
 export const MAX_TIME_LIMIT_SECONDS = 3600;
 
+export function isStagedLesson(id) {
+  return id === "matrix" || /^(matrix|linked|tree|bst)-/.test(id);
+}
+
 export function timeLimitError(value) {
   if (value === "" || value == null) return "Hãy nhập thời gian làm bài.";
   if (value < MIN_TIME_LIMIT_SECONDS) return "Thời gian làm bài tối thiểu là 30 giây.";

@@ -1,4 +1,4 @@
-import { buildChallengeTemplate } from "../src/features/instructor/assignments/challengeTemplate.js";
+import { buildChallengeTemplate, isStagedLesson } from "../src/features/instructor/assignments/challengeTemplate.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startingOrderError, startingOrderFieldErrors } from "../src/shared/curriculum/sortOrder.js";
@@ -49,4 +49,13 @@ test("challenge template validates the starting order and duration before a writ
   assert.throws(() => buildChallengeTemplate(form, { selection: "ascending" }), /tăng dần/);
   form.lessonConfigs.selection.timeLimitSeconds = 29;
   assert.throws(() => buildChallengeTemplate(form), /30 giây/);
+});
+test("stage-based lessons hide difficulty but retain saved config when editing the timer", () => {
+  const staged = ["matrix", "matrix-transpose", "matrix-bfs", "linked-list", "linked-search", "tree-dfs", "bst-search"];
+  for (const id of staged) assert.equal(isStagedLesson(id), true, id);
+  for (const id of ["linear", "binary", "bfs", "dfs", "graph-basics", "dijkstra", "bubble", "queue-mixed"])
+    assert.equal(isStagedLesson(id), false, id);
+  const lessonConfigs = Object.fromEntries(staged.map(id => [id, { difficulty: "hard", timeLimitSeconds: 123 }]));
+  const template = buildChallengeTemplate({ title: "Timer", lessonIds: staged, lessonConfigs });
+  assert.deepEqual(template.algorithmConfigs, lessonConfigs);
 });

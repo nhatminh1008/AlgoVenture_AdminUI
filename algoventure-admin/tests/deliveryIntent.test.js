@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pendingDelivery } from "../src/features/instructor/assignments/deliveryIntent.js";
+import { pendingDelivery, unresolvedQuizDelivery } from "../src/features/instructor/assignments/deliveryIntent.js";
 import { workSettings } from "../src/features/instructor/workspace/classroomWorkPolicy.js";
 
 function browserSession() {
   const data = new Map();
   return {
+    get length() { return data.size; },
+    key: index => Array.from(data.keys())[index],
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => data.set(key, value),
     removeItem: (key) => data.delete(key),
@@ -13,6 +15,26 @@ function browserSession() {
 }
 
 const delivery = { assignmentTemplateId: "template", due: "2099-12-01", recipientUserIds: ["b", "a"] };
+
+test("a reload with a changed roster recovers the exact unacknowledged quiz before a new delivery", () => {
+  const session = browserSession();
+  const original = { quizTemplateId: "quiz", due: "2025-01-01", dueTime: "09:30", recipientUserIds: ["a", "b"] };
+  pendingDelivery(session, "teacher", "room", original, () => "original");
+  const recover = () => unresolvedQuizDelivery(session, "teacher", "room", "quiz");
+  assert.equal(unresolvedQuizDelivery(session, "other", "room", "quiz"), null);
+  assert.equal(unresolvedQuizDelivery(session, "teacher", "other", "quiz"), null);
+  assert.equal(unresolvedQuizDelivery(session, "teacher", "room", "other"), null);
+  const retry = recover();
+  assert.equal(retry.id, "original");
+  assert.deepEqual(retry.values, original);
+  retry.acknowledge();
+  assert.equal(recover(), null);
+  const changed = { ...original, recipientUserIds: ["a", "c"], due: null, dueTime: null };
+  pendingDelivery(session, "teacher", "room", changed, () => "next");
+  assert.deepEqual(recover().values, changed);
+  recover().acknowledge();
+  assert.equal(pendingDelivery(session, "teacher", "room", changed, () => "intentional").id, "intentional");
+});
 
 test("pending delivery keeps its ID across retries and reload until the server acknowledges it", () => {
   const session = browserSession();

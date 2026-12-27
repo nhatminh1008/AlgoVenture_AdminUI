@@ -1,7 +1,18 @@
 import { api } from "../../../api/apiClient.js";
 
-export function listUsers() {
-  return api("/admin/users");
+export async function listUsers(page = 0, query = "", role = "all") {
+  const size = 10;
+  const params = new URLSearchParams({ page, size });
+  if (query.trim()) params.set("q", query.trim());
+  if (role !== "all") params.set("role", role);
+  const result = await api(`/admin/users?${params}`);
+  if (!Array.isArray(result)) return result;
+  // Older servers ignore paging parameters and return the entire list.
+  const search = query.trim().toLowerCase();
+  const matching = result.filter(account => (role === "all" || account.role === role)
+    && [account.name, account.email, account.username].join(" ").toLowerCase().includes(search));
+  const total = matching.length;
+  return { items: matching.slice(page * size, (page + 1) * size), page, size, total, totalPages: Math.ceil(total / size) };
 }
 
 function profileFields({ dateOfBirth, phone, address }) {

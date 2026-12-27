@@ -1,8 +1,12 @@
 import { api } from "../../../api/apiClient.js";
 
+export function getClassroomState() {
+  return api("/instructor/state");
+}
+
 export async function getInstructorState() {
   const [state, topics, assignmentTemplates] = await Promise.all([
-    api("/instructor/state"),
+    getClassroomState(),
     api("/instructor/curriculum"),
     api("/instructor/assignment-templates"),
   ]);
