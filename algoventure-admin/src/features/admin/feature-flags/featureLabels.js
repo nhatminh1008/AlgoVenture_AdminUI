@@ -1,5 +1,4 @@
 export const featureTitles = {
-  adaptive: ["Gợi ý độ khó sau khi hoàn thành màn", "Next difficulty suggestions"],
   practice: ["Luyện tập theo đề xuất AI", "AI practice suggestions"],
   xp: ["Hiển thị điểm trên bảng xếp hạng", "Show leaderboard scores"],
   sandbox: ["Thực hành tự do", "Sandbox"],

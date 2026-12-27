@@ -9,8 +9,6 @@ import { AdminPageHeader } from "../AdminPageHeader";
 import { featureTitles } from "./featureLabels";
 
 const effects = {
-  adaptive: ["Gợi ý mức tiếp theo khi học viên vượt mức Dễ. Không ảnh hưởng đến Gợi ý AI trên bản đồ.",
-    "Suggest the next difficulty after clearing Easy. This does not affect AI Suggestions on the map."],
   practice: ["Hiện Gợi ý AI trên bản đồ và cho phép luyện thêm theo kết quả đã chơi.",
     "Show AI Suggestions on the map and allow extra practice based on past results."],
   sandbox: ["Cho phép mở mô phỏng với dữ liệu tùy chỉnh.", "Open the simulator with custom input."],

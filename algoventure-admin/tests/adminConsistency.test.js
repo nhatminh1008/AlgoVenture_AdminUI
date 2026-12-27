@@ -2,26 +2,26 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { exportAuditLog, getInteractionLog } from "../src/features/admin/analytics/adminAnalyticsService.js";
 import { listClassrooms } from "../src/features/admin/classrooms/adminClassroomService.js";
-import { updateFeatureFlag } from "../src/features/admin/feature-flags/featureFlagService.js";
+import { listFeatureFlags, updateFeatureFlag } from "../src/features/admin/feature-flags/featureFlagService.js";
 import { featureTitles } from "../src/features/admin/feature-flags/featureLabels.js";
 import { roleDependencies } from "../src/features/admin/users/userService.js";
 import { actionLabels } from "../src/features/admin/recordLabels.js";
 
-test("practice and difficulty use independent switches and unambiguous labels in both languages", async (t) => {
+test("admin hides the retired difficulty toggle on load and after saving AI practice", async (t) => {
   const writes = [];
+  const extra = { id: "future-flag", title: "New feature", enabled: true };
   t.mock.method(globalThis, "fetch", async (url, init) => {
     if (url === "/api/auth/csrf") return Response.json({ headerName: "X-CSRF", token: "fixture" });
-    writes.push([url, init.method, JSON.parse(init.body)]);
-    return Response.json({});
+    if (init.method === "PUT") writes.push([url, init.method, JSON.parse(init.body)]);
+    return Response.json([{ id: "adaptive", enabled: false }, { id: "practice", enabled: init.method === "PUT" }, extra]);
   });
-  await updateFeatureFlag("adaptive", false);
-  await updateFeatureFlag("practice", true);
+  assert.deepEqual(await listFeatureFlags(), [{ id: "practice", enabled: false }, extra]);
+  assert.deepEqual(await updateFeatureFlag("practice", true), [{ id: "practice", enabled: true }, extra]);
   assert.deepEqual(writes, [
-    ["/api/admin/features/adaptive", "PUT", { enabled: false }],
     ["/api/admin/features/practice", "PUT", { enabled: true }],
   ]);
   for (const language of [0, 1]) {
-    assert.equal(new Set(Object.values(featureTitles).map((pair) => pair[language])).size, 8);
+    assert.equal(new Set(Object.values(featureTitles).map((pair) => pair[language])).size, 7);
     assert.notEqual(actionLabels["classroom.archive"][language], actionLabels["classroom.lock"][language]);
   }
 });
