@@ -1,12 +1,9 @@
-import { collectionOperations } from "../../../shared/curriculum/collectionLessons.js";
+import { configuredStages, difficulties, hasStageSelection } from "../../../shared/curriculum/challengeStages.js";
 import { sortingLessons, startingOrderError } from "../../../shared/curriculum/sortOrder.js";
+export { configuredStages, difficulties, hasStageSelection, isStagedLesson } from "../../../shared/curriculum/challengeStages.js";
 
 export const MIN_TIME_LIMIT_SECONDS = 30;
 export const MAX_TIME_LIMIT_SECONDS = 3600;
-
-export function isStagedLesson(id) {
-  return id === "matrix" || /^(matrix|linked|tree|bst)-/.test(id);
-}
 
 export function timeLimitError(value) {
   if (value === "" || value == null) return "Hãy nhập thời gian làm bài.";
@@ -36,18 +33,35 @@ export function startingValues(id, config, sortPolicy) {
 export function buildChallengeTemplate(form, sortPolicies) {
   const title = form.title.trim();
   if (!title || !form.lessonIds.length) return null;
-  const selectedIds = new Set(form.lessonIds);
-  const lessonConfigs = structuredClone(Object.fromEntries(Object.entries(form.lessonConfigs ?? {})
-    .filter(([id]) => selectedIds.has(id))));
-  for (const [id, config] of Object.entries(lessonConfigs)) {
-    const limitError = timeLimitError(config.timeLimitSeconds);
-    if (limitError) throw new Error(limitError);
-    if (collectionOperations.has(id)) config.difficulty = "easy";
-    if (config.input != null) {
-      const { input, error } = startingValues(id, config, sortPolicies?.[id]);
+  const lessonConfigs = {};
+  for (const id of form.lessonIds) {
+    const config = structuredClone(form.lessonConfigs?.[id] ?? {});
+    if (!hasStageSelection(id, config)) {
+      const error = timeLimitError(config.timeLimitSeconds ?? 300);
       if (error) throw new Error(error);
-      config.input = input;
+      config.timeLimitSeconds ??= 300;
+      delete config.stages;
+      if (config.input != null) {
+        const parsed = startingValues(id, config, sortPolicies?.[id]);
+        if (parsed.error) throw new Error(parsed.error);
+        config.input = parsed.input;
+        delete config.difficulty;
+      } else config.difficulty = "easy";
+    } else {
+      const chosen = configuredStages(id, config);
+      const used = new Set();
+      if (!chosen.length) throw new Error("Hãy chọn ít nhất một chặng.");
+      config.stages = chosen.map(({ stage, timeLimitSeconds = 300 }) => {
+        if (![1, 2, 3].includes(stage) || used.has(stage)) throw new Error("Danh sách chặng không hợp lệ.");
+        used.add(stage);
+        const error = timeLimitError(timeLimitSeconds);
+        if (error) throw new Error(error);
+        return { stage, timeLimitSeconds };
+      });
+      config.timeLimitSeconds = config.stages[0].timeLimitSeconds;
+      config.difficulty = difficulties[config.stages[0].stage - 1];
     }
+    lessonConfigs[id] = config;
   }
   return { title, description: form.description, algorithmIds: form.lessonIds, algorithmConfigs: lessonConfigs };
 }

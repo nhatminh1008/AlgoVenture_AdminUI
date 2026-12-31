@@ -26,15 +26,15 @@ export default function AdminClassroomsPage() {
   async function changeLock() {
     if (isSubmitting || !confirmation) return;
     const classroom = confirmation;
-    const locked = !classroom.archivedAt;
+    const locked = !classroom.lockedAt;
     setIsSubmitting(true);
     try {
       const updated = await setClassroomLocked(classroom.id, locked);
       setConfirmation(null);
       classes.setData((data) => ({
-        ...data, items: data.items.map((row) => row.id === updated.id ? { ...row, ...updated, archivedAt: updated.archivedAt } : row),
+        ...data, items: data.items.map((row) => row.id === updated.id ? { ...row, ...updated, lockedAt: updated.lockedAt } : row),
       }));
-      toast(locked ? text("Đã lưu trữ lớp học.", "Classroom archived.") : text("Đã khôi phục lớp học.", "Classroom restored."));
+      toast(locked ? text("Đã khóa tạm lớp.", "Classroom temporarily locked.") : text("Đã mở khóa kỹ thuật.", "Technical lock removed."));
     } catch (failure) {
       toast(failure.message, true);
     } finally {
@@ -48,6 +48,7 @@ export default function AdminClassroomsPage() {
       key: "name", title: text("Lớp học"), layout: "primary",
       render: (classroom) => <>
         {classroom.name}
+        {classroom.lockedAt && <small className="block text-amber-800">{text("Đang khóa kỹ thuật", "Technical lock")}</small>}
         {classroom.archivedAt && <small className="block text-slate-500">{text("Đã lưu trữ", "Archived")}</small>}
       </>,
     },
@@ -64,11 +65,11 @@ export default function AdminClassroomsPage() {
             <Users aria-hidden="true" />{text("Xem lớp", "View classroom")}
           </button>
           <button type="button"
-            className={classroom.archivedAt ? "btn-row-action" : "btn-row-action btn-row-action-danger"}
+            className={classroom.lockedAt ? "btn-row-action" : "btn-row-action btn-row-action-danger"}
             disabled={isSubmitting} onClick={() => setConfirmation(classroom)}>
-            {classroom.archivedAt
-              ? <><LockOpen aria-hidden="true" />{text("Khôi phục", "Restore")}</>
-              : <><Lock aria-hidden="true" />{text("Lưu trữ", "Archive")}</>}
+            {classroom.lockedAt
+              ? <><LockOpen aria-hidden="true" />{text("Mở khóa", "Unlock")}</>
+              : <><Lock aria-hidden="true" />{text("Khóa tạm", "Lock")}</>}
           </button>
         </div>
       ),
@@ -86,15 +87,13 @@ export default function AdminClassroomsPage() {
         </div>
       )}
       {confirmation && <AdminConfirmDialog
-        title={confirmation.archivedAt ? text("Khôi phục lớp học", "Restore classroom") : text("Lưu trữ lớp học", "Archive classroom")}
-        confirmLabel={confirmation.archivedAt ? text("Khôi phục", "Restore") : text("Lưu trữ", "Archive")}
+        title={confirmation.lockedAt ? text("Mở khóa kỹ thuật", "Unlock classroom") : text("Khóa tạm lớp học", "Temporarily lock classroom")}
+        confirmLabel={confirmation.lockedAt ? text("Mở khóa", "Unlock") : text("Khóa tạm", "Lock")}
         busy={isSubmitting} onConfirm={changeLock} onClose={() => { if (!isSubmitting) setConfirmation(null); }}>
         <p className="font-semibold">{confirmation.name}</p>
-        <p>{confirmation.archivedAt
-          ? text("Lớp sẽ hoạt động trở lại. Thành viên và lịch sử cũ được giữ nguyên; các hạn nộp và trạng thái bài giao vẫn áp dụng.",
-            "The classroom will become active again. Members and history are retained; assignment statuses and deadlines still apply.")
-          : text("Lớp chuyển sang chỉ xem: không thể tham gia, bắt đầu hoặc nộp bài mới. Thành viên, điểm và lịch sử vẫn được giữ nguyên.",
-            "The classroom becomes read-only: joining, starting or submitting new work is blocked. Members, scores and history are retained.")}</p>
+        <p>{confirmation.lockedAt
+          ? text("Mở khóa kỹ thuật giữ nguyên việc lưu trữ và bảng điểm của giảng viên.", "Unlocking does not change the instructor’s archive or final gradebook.")
+          : text("Lớp tạm ngừng hoạt động trong khi xử lý sự cố. Thành viên, điểm và lịch sử được giữ nguyên.", "Pause access during an incident. Members, grades and history are preserved.")}</p>
       </AdminConfirmDialog>}
       {selected && <ClassroomDetailsPanel key={selected.id} classroom={selected}
         onClose={() => setSelectedClassId(null)} />}

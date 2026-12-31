@@ -11,3 +11,7 @@ export function updatePlatformSettings(settings) {
 export function getPortalExport() {
   return api("/admin/export");
 }
+
+export function announceMaintenance(values) {
+  return api("/admin/maintenance-schedule", { method: "POST", body: values });
+}

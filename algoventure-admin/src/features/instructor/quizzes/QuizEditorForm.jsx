@@ -9,7 +9,7 @@ import { PageHeader } from "../workspace/PageHeader";
 import InstructorBackLink from "../workspace/InstructorBackLink";
 import { useInstructorNavigation } from "../workspace/useInstructorNavigation";
 import {
-  createQuestion, DUPLICATE_CHOICE, MAX_QUESTIONS, quizFieldProps, quizQuestionIndex, translateQuizError, validateQuizFields,
+  createQuestion, quizQuestionPayload, DUPLICATE_CHOICE, MAX_QUESTIONS, quizFieldProps, quizQuestionIndex, translateQuizError, validateQuizFields,
 } from "./quizValidation";
 import QuizPreview from "./QuizPreview";
 import QuizQuestionEditor from "./QuizQuestionEditor";
@@ -38,7 +38,7 @@ export default function QuizEditorForm({ existing, preferredClassId }) {
   const controls = useInstructorParams("editorPage");
   const [form, setForm] = useState(() =>
     existing
-      ? structuredClone(existing)
+      ? { ...existing, questions: existing.questions.map(quizQuestionPayload) }
       : {
           title: "",
           description: "",
@@ -47,7 +47,7 @@ export default function QuizEditorForm({ existing, preferredClassId }) {
   );
   const pagination = usePagination(form.questions, form.id, controls);
   const [isSaving, setIsSaving] = useState(false);
-  const [showErrors, setShowErrors] = useState(Boolean(existing));
+  const [showErrors, setShowErrors] = useState(false);
   const [touchedFields, setTouchedFields] = useState(() => new Set());
   const [serverErrors, setServerErrors] = useState({});
   const [fieldFocus, setFieldFocus] = useState(null);
@@ -100,9 +100,9 @@ export default function QuizEditorForm({ existing, preferredClassId }) {
   }
   function updateQuestion(id, values) {
     setServerErrors({});
-    if (Object.hasOwn(values, "correctOptionId")) {
+    if (Object.hasOwn(values, "correctOptionIds")) {
       const index = form.questions.findIndex((question) => question.id === id);
-      markTouched(`questions[${index}].correctOptionId`);
+      markTouched(`questions[${index}].correctOptionIds`);
     }
     setForm((previous) => ({
       ...previous,
@@ -120,7 +120,7 @@ export default function QuizEditorForm({ existing, preferredClassId }) {
     update("questions", questions);
   }
   async function save(assign = false) {
-    if (submitting.current || revealErrors(errors)) return;
+    if (submitting.current || revealErrors(assign ? errors : validateQuizFields(form, { draft: true }))) return;
     submitting.current = true;
     setIsSaving(true);
     try {
@@ -247,7 +247,7 @@ export default function QuizEditorForm({ existing, preferredClassId }) {
                   <dd className="font-semibold">{form.questions.length}</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-slate-500">{text("Tổng điểm")}</dt>
+                  <dt className="text-slate-500">{text("Tổng trọng số", "Total weight")}</dt>
                   <dd className="font-semibold">
                     {form.questions.reduce(
                       (sum, question) => sum + (Number(question.points) || 0),

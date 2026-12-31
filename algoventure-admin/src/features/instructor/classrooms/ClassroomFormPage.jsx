@@ -29,6 +29,7 @@ export default function ClassroomFormPage() {
         <InstructorBackLink />
       </div>
     );
+  if (existing?.lockedAt) return <p role="alert" className="panel p-5">{text("Lớp đang khóa kỹ thuật.", "This classroom is temporarily locked.")}</p>;
   if (existing?.archivedAt)
     return (
       <div className="panel p-8">

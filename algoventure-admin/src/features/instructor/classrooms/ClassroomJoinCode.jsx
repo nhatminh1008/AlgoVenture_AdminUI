@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { watchVisibleData } from "../../../shared/hooks/watchVisibleData";
 import { useSecondsRemaining } from "../../../auth/authForms";
 import { useText } from "../../../preferences/preferencesContext";
 import { useApiData } from "../../../shared/hooks/useApiData";
@@ -16,9 +17,11 @@ export default function ClassroomJoinCode({ classId }) {
   const state = useApiData(load, null);
   const [isIssuing, setIsIssuing] = useState(false);
   const [error, setError] = useState("");
+  const { refresh, loading } = state;
+  useEffect(() => watchVisibleData(refresh, { poll: true, paused: loading || isIssuing }), [refresh, loading, isIssuing]);
   const secondsRemaining = useSecondsRemaining(state.data?.deadline ?? 0);
   const seconds = Math.min(secondsRemaining, state.data?.initialSeconds ?? 0);
-  const code = !state.loading && seconds > 0 ? state.data?.code : null;
+  const code = seconds > 0 ? state.data?.code : null;
   const expired = state.data?.expired || (state.data?.code && seconds === 0);
   const clock = [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, "0")).join(":");
 
@@ -35,7 +38,7 @@ export default function ClassroomJoinCode({ classId }) {
     }
   }
 
-  if (state.loading) return <span role="status">{text("Đang tải…", "Loading…")}</span>;
+  if (state.loading && !state.data) return <span role="status">{text("Đang tải…", "Loading…")}</span>;
 
   return (
     <div className="instructor-invite flex-wrap">
@@ -53,7 +56,7 @@ export default function ClassroomJoinCode({ classId }) {
       ) : (
         <>
           {expired && <span role="status">{text("Mã đã hết hạn", "Code expired")}</span>}
-          <button type="button" className="btn-secondary" onClick={issue} disabled={isIssuing}>
+          <button type="button" className="btn-secondary" onClick={issue} disabled={isIssuing || state.loading}>
             {isIssuing ? text("Đang cấp mã…", "Issuing code…") :
               expired ? text("Cấp mã mới", "Issue new code") : text("Cấp mã tham gia", "Issue join code")}
           </button>

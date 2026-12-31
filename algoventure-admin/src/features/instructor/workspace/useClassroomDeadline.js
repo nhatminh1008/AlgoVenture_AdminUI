@@ -3,12 +3,13 @@ import { classroomDeadlineMessages, classroomDeadlineStatus } from "./classroomW
 
 const MAX_TIMEOUT_MS = 2_147_483_647;
 
-export function useClassroomDeadline(values, active, { required = true } = {}) {
+export function useClassroomDeadline(values, active, { required = true, requiredAt = Infinity } = {}) {
   const { due, dueTime } = values;
   const [now, setNow] = useState(Date.now);
   const [inputErrors, setInputErrors] = useState({});
   const [serverError, setServerError] = useState(null);
-  const status = classroomDeadlineStatus(values, now, { required });
+  const isRequired = required || now >= requiredAt;
+  const status = classroomDeadlineStatus(values, now, { required: isRequired });
 
   useEffect(() => {
     if (!active) return;
@@ -18,7 +19,8 @@ export function useClassroomDeadline(values, active, { required = true } = {}) {
       const current = Date.now();
       setNow(current);
       const { recheckAt } = classroomDeadlineStatus({ due, dueTime }, current, { required });
-      if (recheckAt) timeout = setTimeout(check, Math.min(recheckAt - current, MAX_TIMEOUT_MS));
+      const next = Math.min(recheckAt ?? Infinity, requiredAt > current ? requiredAt : Infinity);
+      if (Number.isFinite(next)) timeout = setTimeout(check, Math.min(next - current, MAX_TIMEOUT_MS));
     }
     check();
     window.addEventListener("focus", check);
@@ -28,7 +30,7 @@ export function useClassroomDeadline(values, active, { required = true } = {}) {
       window.removeEventListener("focus", check);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [active, due, dueTime, required]);
+  }, [active, due, dueTime, required, requiredAt]);
 
   function deadlineError(result, showRequired) {
     if (inputErrors.due) return { field: "due", message: classroomDeadlineMessages.invalidDate };
@@ -46,6 +48,7 @@ export function useClassroomDeadline(values, active, { required = true } = {}) {
 
   return {
     error,
+    required: isRequired,
     canSubmit: !status.field && !error,
     onInput(field, input) {
       const { value, validity: { badInput } } = input;
@@ -57,7 +60,7 @@ export function useClassroomDeadline(values, active, { required = true } = {}) {
     },
     validate() {
       const current = Date.now();
-      const result = classroomDeadlineStatus(values, current, { required });
+      const result = classroomDeadlineStatus(values, current, { required: required || current >= requiredAt });
       setNow(current);
       return !deadlineError(result, true);
     },

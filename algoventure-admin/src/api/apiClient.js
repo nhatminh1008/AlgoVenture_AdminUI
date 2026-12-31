@@ -1,3 +1,5 @@
+import { vietnamTimeZone } from "../shared/timeZone.js";
+
 let csrfRequest;
 let sessionVersion = 0;
 let expiredSessionVersion;
@@ -80,9 +82,15 @@ export async function api(path, options = {}) {
     if (version === sessionVersion && response.status === 403 && csrfRequest === tokenRequest) {
       csrfRequest = undefined;
     }
-    const failure = new Error(
-      error.message || `Yêu cầu thất bại (${response.status}).`,
-    );
+    let message = error.message || `Yêu cầu thất bại (${response.status}).`;
+    if (error.code === "MAINTENANCE" && error.maintenance?.estimatedEndAt) {
+      const end = new Date(error.maintenance.estimatedEndAt);
+      if (Number.isFinite(end.getTime())) {
+        const estimate = end.toLocaleString("vi-VN", { timeZone: vietnamTimeZone, dateStyle: "short", timeStyle: "short" });
+        message += ` Dự kiến mở lại lúc ${estimate} (UTC+7).`;
+      }
+    }
+    const failure = new Error(message);
     failure.status = response.status;
     failure.fields = error.errors || undefined;
     throw failure;

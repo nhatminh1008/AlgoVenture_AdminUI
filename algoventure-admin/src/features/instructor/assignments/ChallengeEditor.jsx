@@ -1,3 +1,4 @@
+import { mayAssign } from "../workspace/assessmentPolicy";
 import { useActionToast } from "../../../shared/components/useActionToast";
 import { useText } from "../../../preferences/preferencesContext";
 import { useId, useRef, useState } from "react";
@@ -9,11 +10,12 @@ import { useInstructorNavigation } from "../workspace/useInstructorNavigation";
 import { getLevel } from "../../../shared/curriculum/curriculumCatalog";
 import { TopicPicker } from "../../../shared/components/TopicPicker";
 import { useClassrooms } from "../workspace/useClassrooms";
+import { useClassRoster } from "../workspace/useClassRoster";
 import ClassroomWorkSettings from "../workspace/ClassroomWorkSettings";
 import StudentRecipientPicker from "../workspace/StudentRecipientPicker";
-import { eligibleStudentIds, selectedStudentIds } from "../workspace/studentRecipients";
+import { checkCurrentClass, eligibleStudentIds, selectedStudentIds } from "../workspace/studentRecipients";
 import { workSettings } from "../workspace/classroomWorkPolicy";
-import { pendingDelivery } from "./deliveryIntent";
+import { pendingDelivery, unresolvedChallengeDelivery } from "./deliveryIntent";
 import { useClassroomDeadline } from "../workspace/useClassroomDeadline";
 
 import { startingOrderFieldErrors } from "../../../shared/curriculum/sortOrder.js";
@@ -25,8 +27,8 @@ const MAX_LESSONS = 25;
 export default function ChallengeEditor({ initialClassId, existing, templateMode = false }) {
   const text = useText();
   const toast = useActionToast();
-  const { topics, lessonName, classes, classData, activeClasses, instructor, sortPolicies,
-    saveAssignmentTemplate, duplicateAssignmentTemplate, deliverAssignment, refresh } = useClassrooms();
+  const { topics, lessonName, classes, activeClasses, instructor, sortPolicies,
+    saveAssignmentTemplate, duplicateAssignmentTemplate, deliverAssignment } = useClassrooms();
   const { finish } = useInstructorNavigation();
   const [form, setForm] = useState(
     () =>
@@ -53,7 +55,7 @@ export default function ChallengeEditor({ initialClassId, existing, templateMode
     .filter((topic) => topic.lessons.some(([id]) => existing?.lessonIds.includes(id)))
     .map((topic) => topic.id));
   const classId = form.classId;
-  const { classroom, students: roster } = classData(classId);
+  const { classroom, students: roster, reload } = useClassRoster(classId, assigning, isSubmitting);
   const eligible = eligibleStudentIds(roster);
   const selected = selectedStudentIds(eligible, selection);
   const lessonGroups = topics.filter((topic) => topicIds.includes(topic.id));
@@ -93,13 +95,14 @@ export default function ChallengeEditor({ initialClassId, existing, templateMode
 
   async function save(event, deliver = false) {
     event.preventDefault();
-    if (readOnly || submitting.current || (deliver && (!classroom || classroom.archivedAt || !selected.length || !deadline.validate()))) return;
+    if (readOnly || submitting.current || (deliver && (!mayAssign(classroom) || !selected.length || !deadline.validate()))) return;
     submitting.current = true;
     setIsSubmitting(true);
+    let intent;
     try {
       const values = templateValues();
       if (!values) return;
-      if (deliver) setSelection(selected);
+      if (deliver) await checkCurrentClass(classId, roster, text);
       const fingerprint = JSON.stringify(values);
       if (savedTemplate.current?.fingerprint !== fingerprint) {
         const template = await saveAssignmentTemplate(values, savedTemplate.current?.id ?? existing?.id);
@@ -111,7 +114,13 @@ export default function ChallengeEditor({ initialClassId, existing, templateMode
       }
       const delivery = { assignmentTemplateId: savedTemplate.current.id, due: form.due,
         ...workSettings(form), recipientUserIds: selected };
-      const intent = pendingDelivery(window.sessionStorage, instructor.id, classId, delivery);
+      const pending = unresolvedChallengeDelivery(window.sessionStorage, instructor.id, classId, delivery.assignmentTemplateId);
+      if (pending) {
+        finish({ to: `/instructor/classes/${classId}/assign?${new URLSearchParams({ template: delivery.assignmentTemplateId })}`,
+          message: text("Hãy kiểm tra lần giao trước.", "Review the previous delivery.") });
+        return;
+      }
+      intent = pendingDelivery(window.sessionStorage, instructor.id, classId, delivery);
       const assignment = await deliverAssignment(classId, { ...delivery, deliveryRequestId: intent.id });
       intent.acknowledge();
       const recipientLabel = assignment.recipientCount === 1 ? "student" : "students";
@@ -121,19 +130,20 @@ export default function ChallengeEditor({ initialClassId, existing, templateMode
           `Challenge set assigned to ${assignment.recipientCount} ${recipientLabel}.`),
       });
     } catch (failure) {
+      if ([400, 404, 409].includes(failure.status)) intent?.acknowledge();
       if (deliver && deadline.showServerError(failure.fields)) return;
       const orderErrors = startingOrderFieldErrors(failure.fields);
       if (Object.keys(orderErrors).length) {
         setStartingOrderErrors(orderErrors);
         setAssigning(false);
-        await refresh();
+        await reload();
       }
       if (failure.fields?.title) {
         setTitleError(failure.fields.title);
         setAssigning(false);
       }
       toast(failure.fields?.title ?? failure.message, true);
-      if (deliver && !Object.keys(orderErrors).length && (failure.status === 400 || failure.status === 409)) await refresh();
+      if (deliver && !Object.keys(orderErrors).length && (failure.status === 400 || failure.status === 409)) await reload();
     } finally {
       submitting.current = false;
       setIsSubmitting(false);
@@ -170,15 +180,15 @@ export default function ChallengeEditor({ initialClassId, existing, templateMode
                 {activeClasses.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
-            {classroom && !classroom.archivedAt && (
-              <StudentRecipientPicker students={roster} eligible={eligible} selected={selected} onChange={setSelection} />
+            {mayAssign(classroom) && (
+              <StudentRecipientPicker students={roster} eligible={eligible} selected={selected} followRoster={selection === null} onChange={setSelection} />
             )}
             <ClassroomWorkSettings values={form} setValues={setForm} required deadline={deadline} />
             <div className="instructor-action-bar">
               <button type="button" className="btn-secondary" onClick={() => setAssigning(false)}>
                 {text("Quay lại nội dung", "Back to challenge editor")}
               </button>
-              <button type="submit" className="btn-primary" disabled={!selected.length || !classroom || classroom.archivedAt || !deadline.canSubmit}>
+              <button type="submit" className="btn-primary" disabled={!selected.length || !mayAssign(classroom) || !deadline.canSubmit}>
                 <Send size={16} aria-hidden="true" />{isSubmitting ? text("Đang lưu…") : text("Xác nhận giao thử thách", "Assign challenge set")}
               </button>
             </div>
@@ -248,7 +258,7 @@ export default function ChallengeEditor({ initialClassId, existing, templateMode
                 <option value={classId}>{text("Lớp không khả dụng")}</option>
               )}
               {classes.map((item) => (
-                <option key={item.id} value={item.id} disabled={Boolean(item.archivedAt)}>
+                <option key={item.id} value={item.id} disabled={!mayAssign(item)}>
                   {item.name}{item.archivedAt ? text(" (Đã lưu trữ)") : ""}
                 </option>
               ))}
@@ -289,6 +299,7 @@ export default function ChallengeEditor({ initialClassId, existing, templateMode
           {readOnly && (
             <p className="text-xs leading-5 text-slate-500">
               {templateMode ? text("Đề đã được giao. Nhân bản để sửa nội dung.", "This template has been assigned. Duplicate it to make changes.")
+                : existing?.status === "Canceled" ? text("Bộ thử thách đã hủy.", "Challenge set canceled.")
                 : existing?.archivedAt ? text("Bộ thử thách đã lưu trữ.")
                 : classroom?.archivedAt ? text("Lớp học đã lưu trữ.")
                   : existing?.status === "Closed" ? text("Bộ thử thách đã đóng.")
@@ -314,7 +325,7 @@ export default function ChallengeEditor({ initialClassId, existing, templateMode
           </div>
           <h2 className="instructor-section-title instructor-lesson-heading">
             <BookOpen size={19} />
-            {text("Chọn thuật toán", "Select algorithms")}{" "}
+            {readOnly ? text("Thuật toán đã chọn", "Selected algorithms") : text("Chọn thuật toán", "Select algorithms")}{" "}
             <span className="ml-auto text-xs font-normal text-slate-500">
               {form.lessonIds.length}/{MAX_LESSONS} {text(" đã chọn")}
             </span>
@@ -329,7 +340,7 @@ export default function ChallengeEditor({ initialClassId, existing, templateMode
             {lessonGroups.map((topic) => (
               <fieldset key={topic.id} className="space-y-2">
                 <legend className="mb-2 text-sm font-bold">{text(topic.label)}</legend>
-                {topic.lessons.map(([id, name]) => (
+                {topic.lessons.filter(([id]) => !readOnly || selectedLessonIds.has(id)).map(([id, name]) => (
                   <label
                     key={id}
                     className={`instructor-pick flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-sm ${selectedLessonIds.has(id) ? "border-portal-line-strong bg-portal-lavender/60 text-portal-ink" : "border-slate-100 text-slate-600"}`}
@@ -351,9 +362,9 @@ export default function ChallengeEditor({ initialClassId, existing, templateMode
             ))}
           </fieldset>
           {form.lessonIds.map((id) => (
-            <ChallengeLessonConfig key={id} id={id} name={lessonName(id)} config={form.lessonConfigs?.[id]}
+            <ChallengeLessonConfig key={id} id={id} name={lessonName(id)} config={form.lessonConfigs?.[id] ?? {}}
               sortPolicy={sortPolicies?.[id]} startingOrderError={startingOrderErrors[id]}
-              showErrors={showConfigErrors} disabled={readOnly || isSubmitting}
+              showErrors={showConfigErrors} delivered={!templateMode} disabled={readOnly || isSubmitting}
               onInvalid={() => setShowConfigErrors(true)}
               onChange={(config) => {
                 const next = { ...form.lessonConfigs };

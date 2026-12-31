@@ -1,5 +1,7 @@
 import { api } from "../../../api/apiClient.js";
 
+import { quizQuestionPayload } from "./quizValidation.js";
+
 const library = "/instructor/quiz-templates";
 
 export function getQuizTemplates() {
@@ -10,7 +12,7 @@ export function saveQuizTemplate(values, id) {
   const { title, description, questions } = values;
   return api(id ? `${library}/${encodeURIComponent(id)}` : library, {
     method: id ? "PUT" : "POST",
-    body: { title, description, questions },
+    body: { title, description, questions: questions.map(quizQuestionPayload) },
   });
 }
 

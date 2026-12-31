@@ -1,7 +1,7 @@
 import { useText } from "../../../preferences/preferencesContext";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import QuizFieldError from "./QuizFieldError";
-import { quizFieldProps } from "./quizValidation";
+import { correctChoices, quizFieldProps, toggleChoice } from "./quizValidation";
 
 export default function QuizQuestionEditor({
   question,
@@ -17,7 +17,8 @@ export default function QuizQuestionEditor({
   const path = `questions[${index}]`;
   const prompt = `${path}.prompt`;
   const options = `${path}.options`;
-  const correctAnswer = `${path}.correctOptionId`;
+  const answers = correctChoices(question);
+  const correctAnswer = `${path}.correctOptionIds`;
   const explanation = `${path}.explanation`;
   const points = `${path}.points`;
   return (
@@ -89,14 +90,14 @@ export default function QuizQuestionEditor({
           {text("Lựa chọn và đáp án đúng")}
         </legend>
         <p className="mb-3 text-sm text-portal-muted">
-          {text("Đánh dấu một lựa chọn là đáp án đúng.", "Mark one choice as correct.")}
+          {text("Chọn tất cả đáp án đúng. Sinh viên chỉ có điểm khi chọn đủ và không chọn sai.", "Mark every correct choice. Only an exact match earns points.")}
         </p>
         <QuizFieldError field={options} error={visibleError(options)} />
         <QuizFieldError field={correctAnswer} error={visibleError(correctAnswer)} />
         <div className="space-y-2">
           {question.options.map((option, optionIndex) => {
             const letter = String.fromCharCode(65 + optionIndex);
-            const isCorrect = question.correctOptionId === option.id;
+            const isCorrect = answers.includes(option.id);
             const field = `${options}[${optionIndex}].text`;
             const choiceError = visibleError(field);
             return (
@@ -126,12 +127,12 @@ export default function QuizQuestionEditor({
                 </div>
                 <label className="quiz-option-correct col-span-2 col-start-2 row-start-2 inline-flex min-h-10 w-fit cursor-pointer items-center gap-2 text-sm font-medium text-portal-purple-strong sm:col-span-1 sm:col-start-3 sm:row-start-1">
                   <input
-                    type="radio"
+                    type="checkbox"
                     name={`correct-${question.id}`}
                     className="h-4 w-4 shrink-0 accent-portal-purple"
                     checked={isCorrect}
                     {...quizFieldProps(correctAnswer, visibleError(correctAnswer))}
-                    onChange={() => onChange({ correctOptionId: option.id })}
+                    onChange={() => onChange({ correctOptionIds: toggleChoice(answers, option.id) })}
                   />
                   {isCorrect
                     ? text(`${letter} là đáp án đúng`, `${letter} is correct`)
@@ -144,7 +145,7 @@ export default function QuizQuestionEditor({
                   onClick={() =>
                     onChange({
                       options: question.options.filter((item) => item.id !== option.id),
-                      correctOptionId: isCorrect ? "" : question.correctOptionId,
+                      correctOptionIds: answers.filter(id => id !== option.id),
                     })
                   }
                 >
@@ -191,7 +192,7 @@ export default function QuizQuestionEditor({
           <QuizFieldError field={explanation} error={visibleError(explanation)} />
         </label>
         <label>
-          <span className="field-label">{text("Điểm")}</span>
+          <span className="field-label">{text("Trọng số", "Weight")}</span>
           <input
             type="number"
             className="field"

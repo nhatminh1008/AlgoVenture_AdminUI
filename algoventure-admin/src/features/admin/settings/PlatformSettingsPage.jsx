@@ -1,3 +1,4 @@
+import MaintenanceNoticeForm from "./MaintenanceNoticeForm";
 import { useActionToast } from "../../../shared/components/useActionToast";
 import { useLocale, useText } from "../../../preferences/preferencesContext";
 import Appearance from "../../../preferences/Appearance";
@@ -60,6 +61,7 @@ export default function PlatformSettingsPage() {
     <Appearance />
     <ApiFeedback state={state} />
     {state.data && <>
+      <MaintenanceNoticeForm />
       <section className="panel space-y-5 p-6" aria-labelledby="maintenance-heading">
         <div className="flex items-center justify-between gap-4">
           <div><h2 id="maintenance-heading" className="text-lg font-semibold">{text("Bảo trì hệ thống", "System maintenance")}</h2>

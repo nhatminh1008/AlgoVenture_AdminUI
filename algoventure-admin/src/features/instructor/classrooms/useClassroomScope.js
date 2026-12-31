@@ -4,10 +4,11 @@ import { useInstructorParams } from "../workspace/useInstructorParams";
 import { useClassrooms } from "../workspace/useClassrooms";
 import { classroomLabels } from "./classroomLabels";
 
-export function useClassroomScope() {
+export function useClassroomScope(snapshot) {
   const text = useText();
   const controls = useInstructorParams();
-  const state = useClassrooms();
+  const workspace = useClassrooms();
+  const state = snapshot ?? workspace;
   const selected = controls.params.get("classId") ?? "";
   const { classroom, students, assignments, quizzes } = selected ? state.classData(selected) : state;
   const labels = useMemo(() => classroomLabels(state.classes, text), [state.classes, text]);

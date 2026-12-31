@@ -36,7 +36,7 @@ export function createQuestion() {
       id: crypto.randomUUID(),
       text: "",
     })),
-    correctOptionId: "",
+    correctOptionIds: [],
     explanation: "",
     points: 1,
   };
@@ -45,7 +45,22 @@ export function createQuestion() {
 const textWithin = (value, max) => typeof value === "string" && value.length <= max;
 const validId = (value) => textWithin(value, 100) && Boolean(value.trim());
 
-export function validateQuizFields(quiz) {
+// Older templates contain a single choice. An explicit empty list means the author cleared it.
+export function correctChoices(question) {
+  return question.correctOptionIds ?? (question.correctOptionId ? [question.correctOptionId] : []);
+}
+
+export function toggleChoice(values, id) {
+  return values.includes(id) ? values.filter(value => value !== id) : [...values, id];
+}
+
+export function quizQuestionPayload(question) {
+  const data = { ...question, correctOptionIds: correctChoices(question), explanation: question.explanation ?? "" };
+  delete data.correctOptionId;
+  return data;
+}
+
+export function validateQuizFields(quiz, { draft = false } = {}) {
   const errors = {};
   if (!textWithin(quiz.title, 100) || !quiz.title.trim())
     errors.title = "Tên bộ câu hỏi cần có từ 1 đến 100 ký tự.";
@@ -57,7 +72,7 @@ export function validateQuizFields(quiz) {
   if (quiz.due && (!/^\d{4}-\d{2}-\d{2}$/.test(quiz.due) ||
       !Number.isFinite(Date.parse(quiz.due)) || new Date(quiz.due).toISOString().slice(0, 10) !== quiz.due))
     errors.due = "Hạn hoàn thành không hợp lệ.";
-  if (!Array.isArray(quiz.questions) || quiz.questions.length === 0) {
+  if (!Array.isArray(quiz.questions) || (!draft && quiz.questions.length === 0)) {
     errors.questions = "Thêm ít nhất một câu hỏi.";
     return errors;
   }
@@ -72,7 +87,7 @@ export function validateQuizFields(quiz) {
     }
     questionIds.add(question.id);
     if (!textWithin(question.prompt, 2000)) errors[`${path}.prompt`] = "nội dung câu hỏi tối đa 2000 ký tự.";
-    else if (!question.prompt.trim()) errors[`${path}.prompt`] = "nhập nội dung câu hỏi.";
+    else if (!draft && !question.prompt.trim()) errors[`${path}.prompt`] = "nhập nội dung câu hỏi.";
 
     const options = Array.isArray(question.options) ? question.options : [];
     if (options.length < 2 || options.length > 6) errors[`${path}.options`] = "cần từ 2 đến 6 lựa chọn.";
@@ -87,17 +102,17 @@ export function validateQuizFields(quiz) {
       }
       if (!option) return;
       optionIds.add(option.id);
-      if (typeof option.text !== "string") return;
+      if (draft || typeof option.text !== "string") return;
       const label = labels[optionIndex];
       if (!label) errors[field] ??= "hãy nhập nội dung cho lựa chọn này.";
       else if (labelCounts.get(label) > 1) errors[field] ??= DUPLICATE_CHOICE;
     });
 
-    const answer = question.correctOptionId;
-    if (typeof answer !== "string" || !answer.trim())
-      errors[`${path}.correctOptionId`] = "chọn một đáp án đúng.";
-    else if (!validId(answer) || !optionIds.has(answer))
-      errors[`${path}.correctOptionId`] = "đáp án đúng không còn trong các lựa chọn.";
+    const answers = correctChoices(question);
+    if (!Array.isArray(answers) || (!draft && answers.length === 0))
+      errors[`${path}.correctOptionIds`] = "chọn ít nhất một đáp án đúng.";
+    else if (new Set(answers).size !== answers.length || answers.some(id => !validId(id) || !optionIds.has(id)))
+      errors[`${path}.correctOptionIds`] = "đáp án đúng không còn trong các lựa chọn.";
     if (!textWithin(question.explanation, 2000))
       errors[`${path}.explanation`] = "giải thích tối đa 2000 ký tự.";
     if (!Number.isInteger(question.points) || question.points < 1 || question.points > 20)

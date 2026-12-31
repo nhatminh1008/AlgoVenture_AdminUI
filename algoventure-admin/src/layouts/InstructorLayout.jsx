@@ -1,3 +1,4 @@
+import InstructorNotices from "../features/instructor/workspace/InstructorNotices";
 import { useText } from "../preferences/preferencesContext";
 import { useAuth } from "../auth/useAuth";
 import { Outlet, useLocation } from "react-router-dom";
@@ -50,6 +51,7 @@ const InstructorLayout = () => {
   return (
     <PortalFrame user={user} logout={logout} navItems={navItems} activePath={activePath}
       pageTitle={activePath ? undefined : text("Trang không tồn tại", "Page not found")} className="instructor-shell">
+      <InstructorNotices />
       <Outlet />
     </PortalFrame>
   );

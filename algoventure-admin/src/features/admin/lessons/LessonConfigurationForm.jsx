@@ -5,9 +5,11 @@ import { sortingLessons } from "../../../shared/curriculum/sortOrder.js";
 import { collectionOperations } from "../../../shared/curriculum/collectionLessons.js";
 import { useState } from "react";
 import { Clock3, RotateCcw, Save, SlidersHorizontal } from "lucide-react";
-import { updateLesson } from "./lessonService";
+import { listLessons, updateLesson } from "./lessonService";
 import AdminConfirmDialog from "../AdminConfirmDialog";
 import LessonScoringRules from "./LessonScoringRules";
+import LessonMaintenanceFields from "./LessonMaintenanceFields";
+import { lessonMaintenanceChange, lessonMaintenanceDraft } from "./lessonMaintenance";
 
 const timeLimitFields = {
   general: "config.timeLimit",
@@ -26,14 +28,15 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
   const text = useText();
   const toast = useActionToast();
   const [form, setForm] = useState(() => structuredClone(lesson));
+  const [maintenance, setMaintenance] = useState(() => lessonMaintenanceDraft(lesson));
   const [isSaving, setIsSaving] = useState(false);
-  const [timeLimitErrors, setTimeLimitErrors] = useState({});
+  const [errors, setErrors] = useState({});
   const required = lesson.requiredPrerequisites ?? [];
   const hasTimeOverrides = lesson.hasDifficultyTimeLimits ?? lesson.hasDifficultyPresets;
   const usesStages = hasTimeOverrides && !lesson.hasDifficultyPresets;
   const { timeLimit, timeLimitsByDifficulty } = form.config;
   const overrides = timeLimitsByDifficulty ?? {};
-  const timeLimitError = timeLimitErrors[timeLimitFields.general];
+  const timeLimitError = errors[timeLimitFields.general];
   function config(key, value) {
     setForm((previous) => ({
       ...previous,
@@ -41,19 +44,40 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
     }));
   }
   function clearTimeLimitError(key) {
-    setTimeLimitErrors((errors) => ({ ...errors, [timeLimitFields[key]]: undefined }));
+    setErrors((previous) => ({ ...previous, [timeLimitFields[key]]: undefined }));
   }
   const [confirming, setConfirming] = useState(false);
-  const unpublishing = lesson.status === "Publish" && form.status === "Unpublished";
-  const count = lesson.openAssignmentCount;
-  function requestSave(event) {
+  const [checking, setChecking] = useState(false);
+  const enteringMaintenance = lesson.status === "Publish" && form.status === "Unpublished";
+  const [count, setCount] = useState(lesson.openAssignmentCount);
+  function maintenancePayload() {
+    const { payload, errors: validation } = lessonMaintenanceChange(lesson, form.status, maintenance);
+    if (!Object.keys(validation).length) return payload;
+    setErrors(validation);
+    return null;
+  }
+  async function requestSave(event) {
     event.preventDefault();
-    if (unpublishing) setConfirming(true);
-    else save();
+    if (checking || isSaving || !maintenancePayload()) return;
+    if (!enteringMaintenance && !maintenance.replace) return save();
+    // An instructor can grant a personal extension or create a makeup while
+    // this form is open. Refresh the impact without overwriting the draft.
+    setChecking(true);
+    try {
+      const current = (await listLessons()).find(row => row.id === lesson.id);
+      setCount(current?.openAssignmentCount);
+    } catch {
+      setCount(null);
+    } finally {
+      setChecking(false);
+      setConfirming(true);
+    }
   }
   async function save() {
     setConfirming(false);
     if (isSaving) return;
+    const changes = maintenancePayload();
+    if (!changes) return;
     setIsSaving(true);
     try {
       const { sortOrder, timeLimit, timeLimitsByDifficulty, hintsAllowed, prerequisites } = form.config;
@@ -62,33 +86,54 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
       const rows = await updateLesson(lesson.id, {
         difficulty: lesson.difficulty,
         status: form.status,
+        ...changes,
         config: { sortOrder, timeLimit: timeLimitValue(timeLimit), timeLimitsByDifficulty: submittedOverrides, hintsAllowed,
           prerequisites: prerequisites.filter((id) => !required.includes(id)) },
       });
       onSaved(rows);
       const saved = rows.find((row) => row.id === lesson.id);
-      if (saved) setForm(structuredClone(saved));
-      setTimeLimitErrors({});
+      if (saved) {
+        setForm(structuredClone(saved));
+        setCount(saved.openAssignmentCount);
+        setMaintenance(lessonMaintenanceDraft(saved));
+      }
+      setErrors({});
       toast(text("Đã lưu cấu hình."));
     } catch (f) {
-      const errors = f.fields ?? {};
-      setTimeLimitErrors(errors);
-      if (!Object.values(timeLimitFields).some((field) => errors[field])) toast(f.message, true);
+      const fields = f.fields ?? {};
+      setErrors(fields);
+      if (!Object.values(timeLimitFields).some(field => fields[field])) toast(f.message, true);
     } finally {
       setIsSaving(false);
     }
   }
   return (
     <>
-    {confirming && <AdminConfirmDialog title={text("Ngừng công bố bài học?", "Unpublish lesson?")}
-      busy={isSaving} confirmLabel={text("Ngừng công bố", "Unpublish")} onConfirm={save} onClose={() => setConfirming(false)}>
+    {confirming && <AdminConfirmDialog title={maintenance.replace
+      ? text("Xác nhận thay màn chơi", "Confirm scene replacement")
+      : text("Bảo trì thuật toán?", "Start algorithm maintenance?")}
+      busy={isSaving} confirmLabel={maintenance.replace ? text("Thay màn chơi", "Switch scene") : text("Bắt đầu bảo trì", "Start maintenance")}
+      onConfirm={save} onClose={() => setConfirming(false)}>
       <p className="font-semibold">{text(lesson.name)}</p>
-      {count != null && <p className="my-2">{text("Số bộ thử thách đang mở có bài này", "Open assignments using this lesson")} · {count}</p>}
-      <p>{text("Học viên sẽ không thể mở hoặc nộp bài này, kể cả trong lớp. Tiến độ đã lưu được giữ nguyên. Nên chờ các bộ thử thách hết hạn trước khi ẩn bài.",
-        "Learners will be unable to open or submit this lesson, including in class. Saved progress is retained. Consider waiting for open assignments to end.")}</p>
+      {count != null ? <p className="my-2">{text("Số bộ thử thách đang mở có bài này", "Open assignments using this lesson")} · {count}</p>
+        : <p className="my-2 text-amber-800" role="alert">{text("Chưa cập nhật được số bộ thử thách đang mở.",
+          "The current number of open challenge sets is unavailable.")}</p>}
+      {maintenance.replace ? <>
+        <p>{text("Phiên bản màn chơi", "Scene version")} · {lesson.sceneVersion ?? 1} → {maintenance.nextVersion}</p>
+        <p className="my-2">{form.status === "Publish" ? text("Mở lại ngay khi lưu.", "Reopen on save.")
+          : text("Tiếp tục bảo trì sau khi lưu.", "Keep maintenance active after saving.")}</p>
+        <p>{maintenance.compatible
+          ? text("Lượt cũ có thể tiếp tục. Kết quả đã ghi nhận vẫn được giữ.", "Existing attempts can resume. Confirmed scores are preserved.")
+          : text("Màn mới không tương thích. Người học phải cập nhật Unity. Lượt dở bị ảnh hưởng sẽ chuyển sang xác minh. Hệ thống giữ điểm đã ghi nhận và không tự gia hạn.",
+            "This scene is incompatible. Learners must update Unity. Affected classroom attempts will require review. Existing grades and deadlines are preserved.")}</p>
+      </> : <p>{text("Tạm dừng thuật toán và thông báo cho giảng viên, sinh viên. Kết quả hợp lệ và thời gian lượt đang làm được giữ lại. Hạn nộp do giảng viên quyết định.",
+        "Temporarily pause this algorithm and notify instructors and learners. Valid scores and remaining attempt time are preserved. Instructors control deadlines.")}</p>}
+      {form.status === "Unpublished" && maintenance.estimatedEnd && <p className="mt-2">
+        {text("Dự kiến mở lại (UTC+7)", "Estimated return (UTC+7)")} · {maintenance.estimatedEnd.replace("T", " ")}
+      </p>}
     </AdminConfirmDialog>}
     <form onSubmit={requestSave} className="lesson-config-grid">
-      <fieldset disabled={isSaving} className="lesson-config-settings">
+      <fieldset disabled={isSaving || checking} className="lesson-config-settings">
         <section className="panel lesson-config-card" aria-labelledby="lesson-general-title">
           <div className="lesson-config-card-head">
             <span className="lesson-config-icon" aria-hidden="true"><SlidersHorizontal size={19} /></span>
@@ -100,9 +145,12 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
             <label>
               <span className="field-label">{text("Trạng thái")}</span>
               <select className="field" value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value })}>
-                <option value="Publish">{text("Đã công bố", "Published")}</option>
-                <option value="Unpublished">{text("Chưa công bố", "Unpublished")}</option>
+                onChange={(e) => {
+                  setForm({ ...form, status: e.target.value });
+                  setErrors(previous => ({ ...previous, maintenanceEstimatedEndAt: undefined }));
+                }}>
+                <option value="Publish">{text("Hoạt động", "Available")}</option>
+                <option value="Unpublished">{text("Đang bảo trì", "Under maintenance")}</option>
               </select>
             </label>
             {(lesson.hasSortOrder ?? sortingLessons.has(lesson.id)) && <label>
@@ -119,6 +167,12 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
               <p className="lesson-config-fixed">{text("Một mức · Dễ", "Single level · Easy")}</p>
             </div>}
           </div>
+          <LessonMaintenanceFields lesson={lesson} status={form.status} draft={maintenance} errors={errors}
+            onChange={patch => {
+              setMaintenance(previous => ({ ...previous, ...patch }));
+              setErrors(previous => ({ ...previous, sceneVersion: undefined,
+                compatibleWithPrevious: undefined, maintenanceEstimatedEndAt: undefined }));
+            }} />
           {count > 0 && <p className="text-sm font-medium" role="status">
             {text("Số bộ thử thách đang mở có bài này", "Open assignments using this lesson")} · {count}
           </p>}
@@ -158,7 +212,7 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
               {["Easy", "Medium", "Hard"].map((difficulty, index) => {
                 const key = difficulty.toLowerCase();
                 const limit = overrides[key];
-                const error = timeLimitErrors[timeLimitFields[key]];
+                const error = errors[timeLimitFields[key]];
                 const errorId = `lesson-time-${key}-error`;
                 return <div key={key}>
                   <label className="field-label" htmlFor={`lesson-time-${key}`}>{usesStages ? text(`Chặng ${index + 1}`, `Stage ${index + 1}`)
@@ -182,12 +236,14 @@ export default function LessonConfigurationForm({ lesson, onSaved }) {
         <div className="lesson-config-actions">
           <button type="button" className="btn-secondary" onClick={() => {
             setForm(structuredClone(lesson));
-            setTimeLimitErrors({});
+            setMaintenance(lessonMaintenanceDraft(lesson));
+            setErrors({});
           }}>
             <RotateCcw size={16} aria-hidden="true" />{text("Hoàn tác")}
           </button>
           <button type="submit" className="btn-primary">
-            <Save size={16} aria-hidden="true" />{isSaving ? text("Đang lưu…") : text("Lưu cấu hình")}
+            <Save size={16} aria-hidden="true" />{checking ? text("Đang kiểm tra…", "Checking…")
+              : isSaving ? text("Đang lưu…") : text("Lưu cấu hình")}
           </button>
         </div>
       </fieldset>

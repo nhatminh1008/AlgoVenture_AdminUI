@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { useText } from "../../../preferences/preferencesContext";
 
-export default function ClassroomWorkSettings({ values, setValues, disabled, required, quiz, deadline }) {
+export default function ClassroomWorkSettings({ values, setValues, disabled, required, quiz, deadline, datesOnly }) {
   const text = useText();
   const id = useId();
   const dateError = deadline?.error?.field === "due" ? deadline.error.message : "";
@@ -33,8 +33,15 @@ export default function ClassroomWorkSettings({ values, setValues, disabled, req
         {deadline && <p id={`${id}-time-error`} aria-live="polite" className="classroom-deadline-error text-sm not-empty:mt-1">{timeError && text(timeError)}</p>}
         <p id={`${id}-time-hint`} className="mt-1 text-xs text-portal-muted">{text("Để trống để nhận bài đến hết ngày.", "Leave blank to accept work until the end of the day.")}</p>
       </div>
-      {!quiz && <p className="text-sm text-portal-muted sm:col-span-2">
-        {text("Học viên có một lượt bắt đầu mỗi màn hoặc chặng, kể cả khi thoát giữa chừng.", "Learners have one start per level or stage, including runs they leave early.")}
+      {!datesOnly && quiz && <>
+        <label className="block"><span className="field-label">{text("Thời lượng lượt (phút, tùy chọn)", "Time limit (minutes, optional)")}</span>
+          <input type="number" className="field" disabled={disabled} min="1" step="1" value={values.durationMinutes ?? ""}
+            onChange={event => update({ durationMinutes: event.target.value })} />
+        </label>
+        <p className="self-end pb-1 text-sm text-portal-muted">{text("Mỗi sinh viên có một lượt. Hệ thống đảo câu hỏi và lựa chọn. Nộp khi hết giờ hoặc đến hạn, tùy mốc đến trước.", "One attempt per student with shuffled questions and choices. The earlier of the timer or deadline ends the attempt.")}</p>
+      </>}
+      {!datesOnly && !quiz && <p className="text-sm text-portal-muted sm:col-span-2">
+        {text("Sinh viên được chơi lại đến khi hết hạn hoặc giảng viên đóng bài. Mỗi chặng giữ điểm cao nhất.", "Students may replay until the deadline or closure. Each stage keeps its highest score.")}
       </p>}
     </div>
   );

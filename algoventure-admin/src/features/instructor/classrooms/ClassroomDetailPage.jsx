@@ -8,9 +8,13 @@ import { PageHeader } from "../workspace/PageHeader";
 import InstructorBackLink from "../workspace/InstructorBackLink";
 import InstructorLink from "../workspace/InstructorLink";
 import { StudentIdentity } from "./StudentIdentity";
-import { useClassrooms } from "../workspace/useClassrooms";
+import { useClassRoster } from "../workspace/useClassRoster";
+import { useGradebook } from "../reports/useGradebook";
 import { getLevel } from "../../../shared/curriculum/curriculumCatalog";
 import AssignmentDeliveryTable from "../assignments/AssignmentDeliveryTable";
+import { ClassArchiveAction, Departures, RemoveMember } from "./ClassroomActions";
+import { mayAssign, mayManageClass } from "../workspace/assessmentPolicy";
+import Gradebook from "../reports/Gradebook";
 import ClassNavigation from "./ClassNavigation";
 import ClassroomArchivedNotice from "./ClassroomArchivedNotice";
 import ClassroomJoinCode from "./ClassroomJoinCode";
@@ -23,9 +27,19 @@ import ClassWorkArchiveFilter from "../workspace/ClassWorkArchiveFilter";
 export default function ClassroomDetailPage() {
   const text = useText();
   const { classId } = useParams();
-  const { classroom, students: members, assignments } = useClassrooms().classData(classId);
   const controls = useInstructorParams();
   const { params } = controls;
+  const tab = ["assignments", "quizzes", "students", "gradebook"].includes(params.get("tab"))
+    ? params.get("tab") : "assignments";
+  const editing = Boolean(params.get("action"));
+  const roster = useClassRoster(classId, tab, editing);
+  const { classroom, students: members, assignments } = roster;
+  const grades = useGradebook(classId, {
+    enabled: tab === "gradebook" && Boolean(classroom),
+    live: !classroom?.lockedAt,
+    paused: editing,
+  });
+  const size = tab === "gradebook" ? grades.data?.students.length : members.length;
   const query = params.get("q") ?? "";
   const membersPage = usePagination(filterStudents(members, query), classId, controls);
   const setsControls = useInstructorParams("setsPage");
@@ -35,6 +49,8 @@ export default function ClassroomDetailPage() {
   const memberColumns = [
     { key: "name", title: text("Sinh viên"), layout: "primary", render: (member) => <StudentIdentity name={member.name} /> },
     { key: "email", title: text("Email"), layout: "secondary", render: (member) => member.email },
+    ...(mayManageClass(classroom) ? [{ key: "actions", title: text("Thao tác"), layout: "actions",
+      render: member => <RemoveMember classroom={classroom} member={member} reload={roster.reload} /> }] : []),
   ];
   if (!classroom)
     return (
@@ -43,20 +59,20 @@ export default function ClassroomDetailPage() {
         <InstructorBackLink />
       </div>
     );
-  const tab = [
-    "assignments",
-    "quizzes",
-    "students",
-  ].includes(params.get("tab"))
-    ? params.get("tab")
-    : "assignments";
+  if (roster.error) return <div role="alert" className="panel space-y-3 p-6">
+    <InstructorBackLink />
+    <p>{text(roster.error)}</p>
+    <button className="btn-secondary" type="button" onClick={roster.reload}>{text("Thử lại")}</button>
+  </div>;
+  if (roster.loading) return <p role="status">{text("Đang tải dữ liệu lớp học…")}</p>;
   return (
     <div className="mx-auto max-w-6xl">
       <InstructorBackLink />
       <PageHeader
         title={classroom.name}
       >
-        {!classroom.archivedAt && (
+        <ClassArchiveAction key={classroom.id} classroom={classroom} reload={roster.reload} />
+        {mayManageClass(classroom) && (
           <InstructorLink to={`/instructor/classes/${classId}/edit`} className="btn-secondary">
             <Pencil size={16} />
             {text("Sửa thông tin")}
@@ -64,24 +80,26 @@ export default function ClassroomDetailPage() {
         )}
       </PageHeader>
       <div className="instructor-detail-summary">
-        <div className="instructor-detail-tags"><span>{text(getLevel(classroom.level)?.label ?? classroom.level)}</span><span><Users size={15} />{members.length} {text(" sinh viên")}</span></div>
-        {classroom.archivedAt ? (
+        <div className="instructor-detail-tags"><span>{text(getLevel(classroom.level)?.label ?? classroom.level)}</span>{size != null && <span><Users size={15} />{size} {text(" sinh viên")}</span>}</div>
+        {classroom.lockedAt ? <span className="instructor-badge">{text("Đang khóa kỹ thuật", "Technical lock")}</span> : classroom.archivedAt ? (
           <span className="instructor-badge instructor-badge-closed">{text("Đã lưu trữ")}</span>
         ) : (
           <ClassroomJoinCode key={classId} classId={classId} />
         )}
       </div>
       {classroom.archivedAt && <ClassroomArchivedNotice />}
+      {classroom.exportedAt && <p role="status" className="panel mb-5 p-4">{text("Đã xuất bảng điểm cuối. Lớp đã kết thúc đánh giá.", "Final grades exported. Assessment has ended.")}</p>}
       {classroom.description && <p className="mb-5 wrap-anywhere whitespace-pre-wrap text-sm text-slate-600">{classroom.description}</p>}
       <ClassNavigation classId={classId} active={tab} />
       <section id="class-panel">
-        {tab === "quizzes" && <ClassQuizzes key={classId} classId={classId} />}
+        {tab === "gradebook" && <Gradebook key={classId} classroom={classroom} request={grades} members={members} refreshRoster={roster.refresh} />}
+        {tab === "quizzes" && <ClassQuizzes key={classId} classId={classId} room={classroom} />}
         {tab === "assignments" && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="w-full font-semibold sm:w-auto">{text("Bộ thử thách")} ({sets.length})</h2>
               {!classroom.archivedAt && <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3">
-                {!showArchived && <InstructorLink className="btn-primary" to={`/instructor/classes/${classId}/assign`}>
+                {mayAssign(classroom) && !showArchived && <InstructorLink className="btn-primary" to={`/instructor/classes/${classId}/assign`}>
                   <Plus size={17} />{text("Giao bài")}
                 </InstructorLink>}
                 <ClassWorkArchiveFilter controls={setsControls} />
@@ -109,6 +127,7 @@ export default function ClassroomDetailPage() {
             )}
           </div>
         )}
+        {tab === "students" && <Departures classroom={classroom} data={roster.departures} reload={roster.reload} />}
       </section>
     </div>
   );

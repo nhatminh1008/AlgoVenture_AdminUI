@@ -1,108 +1,112 @@
-import { useActionToast } from "../../../shared/components/useActionToast";
+import { useRef, useState } from "react";
+import { Download, FileSpreadsheet } from "lucide-react";
 import { useText } from "../../../preferences/preferencesContext";
-import { useLayoutEffect, useRef, useState } from "react";
-import { Download, FileDown, FileSpreadsheet, Braces } from "lucide-react";
+import { useActionToast } from "../../../shared/components/useActionToast";
+import { saveBlob } from "../../../api/apiClient";
+import AdminConfirmDialog from "../../admin/AdminConfirmDialog";
 import { PageHeader } from "../workspace/PageHeader";
-import ClassroomFilter from "../classrooms/ClassroomFilter";
-import { classroomLabels } from "../classrooms/classroomLabels";
 import { useClassroomScope } from "../classrooms/useClassroomScope";
-import { downloadFile, exportPreview, loadStudentResults } from "./studentResultsExport";
+import { workPath } from "../workspace/assessmentPolicy";
+import { incidentIssues } from "../workspace/recoveryPolicy";
+import InstructorLink from "../workspace/InstructorLink";
+import { finalGradeFile } from "./studentResultsExport";
+import { useGradebook } from "./useGradebook";
+import { useReportTime } from "./reportTime";
 
 export default function ResultsExportPage() {
   const text = useText();
-  const toast = useActionToast();
   const scope = useClassroomScope();
-  const [format, setFormat] = useState("CSV");
-  const [exporting, setExporting] = useState(false);
-  const [lastExport, setLastExport] = useState(null);
-  const [emptyReport, setEmptyReport] = useState(null);
-  // A focus refresh may replace the roster while the export request is in flight.
-  const currentClasses = useRef(scope.classes);
-  useLayoutEffect(() => { currentClasses.current = scope.classes; }, [scope.classes]);
-  const preview = exportPreview(scope, format, lastExport, emptyReport);
-  const classLabel = preview.classroom && classroomLabels(scope.classes.map(item =>
-    item.id === scope.selected ? preview.classroom : item), text).get(scope.selected);
+  const [busy, setBusy] = useState(false);
+  return <div className="mx-auto max-w-5xl">
+    <PageHeader title={text("Bảng điểm cuối", "Final grades")} />
+    <section className="instructor-compact-panel panel space-y-5 p-6">
+      <label className="block max-w-lg">
+        <span className="field-label">{text("Lớp học")}</span>
+        <select className="field" value={scope.selected} onChange={e => scope.select(e.target.value)} disabled={busy}>
+          <option value="">{text("Chọn lớp học", "Choose a class")}</option>
+          {scope.invalid && <option value={scope.selected}>{text("Lớp không khả dụng")}</option>}
+          {scope.classes.map(item => <option key={item.id} value={item.id}>{scope.labels.get(item.id)}</option>)}
+        </select>
+      </label>
+      {scope.classroom
+        ? <ClassExport key={scope.selected} classroom={scope.classroom} busy={busy} setBusy={setBusy} />
+        : <p role="status" className="text-sm text-portal-muted">{text(
+          "Mỗi lớp có một tệp CSV cuối cùng. Chọn một lớp để kiểm tra điều kiện xuất.",
+          "Each class has one final CSV file. Select a class to check eligibility.")}</p>}
+    </section>
+  </div>;
+}
 
-  async function handleExport() {
-    if (exporting || scope.invalid) return;
-    setExporting(true);
+function ClassExport({ classroom, busy, setBusy }) {
+  const text = useText();
+  const toast = useActionToast();
+  const reportTime = useReportTime();
+  const [confirm, setConfirm] = useState(false);
+  const { data, loading, error, reload } = useGradebook(classroom.id, { paused: confirm || busy });
+  const inProgress = useRef(false);
+  const exportedAt = data?.exportedAt || classroom.exportedAt;
+  const ready = !error && !loading && !busy && data?.classId === classroom.id;
+  const issues = ready && !exportedAt ? incidentIssues(data, text) : [];
+  const allowed = ready && !classroom.lockedAt && data.canExport && !exportedAt && !issues.length;
+
+  async function download(create) {
+    if (inProgress.current || !ready || (create ? !allowed : !exportedAt)) return;
+    inProgress.current = true;
+    setBusy(true);
+    setConfirm(false);
     try {
-      let snapshot;
-      const content = await loadStudentResults(scope.selected, format, text, report => {
-        snapshot = report;
-        setEmptyReport(report.count === 0 ? { ...report, classes: currentClasses.current } : null);
-      });
-      if (format === "CSV") downloadFile(content, "class-results.csv");
-      else downloadFile(content, "class-results.json", "application/json");
-      setLastExport({ ...snapshot, format });
-      toast(text("Đã tải báo cáo."));
+      const file = await finalGradeFile(classroom.id, create);
+      saveBlob(file, `class-results-${classroom.id}.csv`);
+      toast(text("Đã tải bảng điểm cuối.", "Final grades downloaded."));
     } catch (failure) {
       toast(failure.message, true);
     } finally {
-      setExporting(false);
+      // The export may have succeeded even if the response or the download failed.
+      await reload();
+      setBusy(false);
+      inProgress.current = false;
     }
   }
-  return (
-    <div className="mx-auto max-w-6xl">
-      <PageHeader title={text("Xuất kết quả")} />
-      <div className="instructor-export">
-        <fieldset disabled={exporting} className="instructor-compact-panel panel space-y-6 p-6 sm:p-8">
-          <div>
-            <p className="field-label">{text("Lớp học")}</p>
-            <ClassroomFilter scope={scope} />
-          </div>
-          <fieldset>
-            <legend className="field-label">{text("Định dạng tệp")}</legend>
-            <div className="instructor-export-formats flex gap-4">
-              {["CSV", "JSON"].map((value) => (
-                <label
-                  key={value}
-                  className={`instructor-export-format flex cursor-pointer items-center gap-2 rounded-lg border px-5 py-3 text-sm ${format === value ? "border-portal-purple bg-portal-lavender text-portal-ink" : "border-slate-200"}`}
-                >
-                  <input
-                    type="radio"
-                    name="format"
-                    className="accent-portal-purple"
-                    checked={format === value}
-                    onChange={() => setFormat(value)}
-                  />
-                  {value === "CSV" ? <FileSpreadsheet size={21} /> : <Braces size={21} />}{value}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          {(!preview.count || scope.invalid) && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{scope.invalid ? text("Lớp không khả dụng.") : text("Chưa có dữ liệu để xuất.")}</p>}
-          <button
-            type="button"
-            className="btn-primary w-full"
-            disabled={scope.invalid}
-            onClick={handleExport}
-          >
-            <Download size={17} />
-            {exporting ? text("Đang tải kết quả…") : `${text("Tải báo cáo")} ${format}`}
-          </button>
-        </fieldset>
-        <aside className="instructor-export-preview">
-          <FileDown size={36} strokeWidth={1.5} />
-          <h2>class-results.{format.toLowerCase()}</h2>
-          <p aria-live="polite">{preview.exported
-            ? text("Lần xuất thành công gần nhất", "Last successful export")
-            : text("Xem trước", "Preview")}</p>
-          <dl>
-            <div><dt>{text(scope.classroom ? "Sinh viên" : "Lượt ghi danh theo lớp")}</dt><dd>{preview.count}</dd></div>
-            <div>
-              <dt>{text("Lớp học")}</dt>
-              {scope.classroom
-                ? <dd className="wrap-anywhere text-lg!">{classLabel}</dd>
-                : <dd>{scope.invalid ? 0 : preview.classCount}</dd>}
-            </div>
-          </dl>
-          {preview.previousCount != null && <p className="mb-4 text-sm text-portal-muted">
-            {text("Số dòng trong lần xuất thành công gần nhất", "Rows in the last successful export")} · {preview.previousCount}
-          </p>}
-          <div className="instructor-export-columns">{["Họ tên", "Email", "Lớp học", "Mã lớp học", "Điểm quiz", "Quiz đã nộp", "Mục thực hành", "Tiến độ"].map((label) => <span key={label}>{text(label)}</span>)}</div>
-        </aside>
-      </div>
+
+  if (error) return <button className="btn-secondary" onClick={reload}>{text("Thử lại")}</button>;
+  if (!data || data.classId !== classroom.id) return <p role="status">{text("Đang tải…")}</p>;
+  return <>
+    {exportedAt ? <>
+      <h2 className="text-lg font-semibold">{text("Đã xuất bảng điểm", "Grades exported")} · {reportTime(exportedAt)} (UTC+7)</h2>
+      <p className="text-sm text-portal-muted">{text("Tải lại đúng tệp đã chốt. Thay đổi sau khi xuất chỉ hiển thị trên báo cáo hiện tại.",
+        "Download the original file. Changes after export appear only in live reports.")}</p>
+    </> : <>
+      <p>{text("Sĩ số", "Class size")} · {data.students.length} &nbsp; {text("Số đợt giao", "Assessments")} · {data.works.length}</p>
+      <p className="text-sm text-portal-muted">{text("Hoàn tất mọi đợt giao và đợt bù trước khi xuất. Sau khi xuất, lớp kết thúc đánh giá và chỉ tải lại được bản gốc.",
+        "Finish every assessment and makeup before exporting. Export ends assessment for this class. You can download the original file again.")}</p>
+      {(classroom.lockedAt || (data.blocker && !issues.length)) && <p className="text-amber-800" role="status">{classroom.lockedAt
+        ? text("Lớp đang khóa kỹ thuật.", "This classroom is temporarily locked.") : text(data.blocker)}</p>}
+      {issues.length > 0 && <section role="status" className="space-y-2">
+        <h2 className="font-semibold">{text("Cần xử lý sự cố trước khi xuất", "Resolve incidents before exporting")}</h2>
+        <ul>{issues.map(({ id, title, action }, index) => <li key={index} className="wrap-anywhere">
+          <InstructorLink className="underline" to={workPath(classroom.id, id)}>{title}</InstructorLink> · {action}
+        </li>)}</ul>
+      </section>}
+    </>}
+    <div className="flex flex-wrap gap-3">
+      <InstructorLink className="btn-secondary" to={workPath(classroom.id)}>
+        <FileSpreadsheet size={16} />{text("Xem bảng điểm hiện tại", "View current grades")}
+      </InstructorLink>
+      {!exportedAt && <button type="button" className="btn-secondary" disabled={!ready} onClick={reload}>
+        {text("Kiểm tra lại điều kiện xuất", "Check export eligibility again")}
+      </button>}
+      <button className="btn-primary" type="button" disabled={exportedAt ? !ready : !allowed}
+        onClick={() => exportedAt ? void download(false) : setConfirm(true)}>
+        <Download size={16} />{busy ? text("Đang tải…") : exportedAt
+          ? text("Tải bản đã xuất", "Download original") : text("Chốt và xuất CSV", "Finalize and export CSV")}
+      </button>
     </div>
-  );
+    {confirm && allowed && <AdminConfirmDialog title={text("Chốt bảng điểm cuối?", "Finalize grades?")}
+      confirmLabel={text("Chốt và xuất CSV", "Finalize and export CSV")} busy={busy}
+      onConfirm={() => void download(true)} onClose={() => setConfirm(false)}>
+      <p className="font-semibold">{classroom.name} · {classroom.id}</p>
+      <p>{text("Sau khi xuất, không thể giao thêm bài, gia hạn, cấp lượt thay thế hoặc tổ chức bù. Tệp này không thể thay đổi.",
+        "After export, new assessments, extensions, replacement attempts and makeups are disabled. The file cannot be changed.")}</p>
+    </AdminConfirmDialog>}
+  </>;
 }

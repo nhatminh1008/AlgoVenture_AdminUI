@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createQuestion, DUPLICATE_CHOICE, quizQuestionIndex, translateQuizError, validateQuizFields, validateQuizTemplate } from "../src/features/instructor/quizzes/quizValidation.js";
+import { correctChoices, quizQuestionPayload, toggleChoice, createQuestion, DUPLICATE_CHOICE, quizQuestionIndex, translateQuizError, validateQuizFields, validateQuizTemplate } from "../src/features/instructor/quizzes/quizValidation.js";
 import { english } from "../src/preferences/english.js";
 import { gradeQuiz } from "../src/features/instructor/quizzes/quizPreviewScoring.js";
 import { canAddQuizRecipients } from "../src/features/instructor/quizzes/quizStatus.js";
 
-test("a library quiz needs complete content and can omit instructions, explanation and a classroom", () => {
+test("a quiz must be complete for delivery and can omit instructions, explanation and a classroom", () => {
   const draft = { title: "Library quiz", description: "", questions: [createQuestion()] };
+  assert.deepEqual(validateQuizFields(draft, { draft: true }), {});
+  assert.deepEqual(validateQuizFields({ ...draft, questions: [] }, { draft: true }), {});
   assert.match(validateQuizTemplate(draft), /nhập nội dung câu hỏi/);
   assert.equal(validateQuizTemplate({ ...draft, questions: [{ ...fixture().questions[0], explanation: "" }] }), "");
 });
@@ -20,7 +22,7 @@ test("quiz validation localizes the question number and message", () => {
   );
 });
 
-test("recipient supplementation is limited to open, scoped quizzes and their original UTC+7 deadline", () => {
+test("recipient supplementation stays accessible on open quizzes after the old deadline", () => {
   const quiz = { ...fixture(), recipientCount: 1 };
   assert.ok(canAddQuizRecipients(quiz));
   assert.ok(!canAddQuizRecipients({ ...quiz, recipientCount: null }));
@@ -28,12 +30,10 @@ test("recipient supplementation is limited to open, scoped quizzes and their ori
   assert.ok(!canAddQuizRecipients({ ...quiz, status: "Closed" }));
   assert.ok(!canAddQuizRecipients({ ...quiz, archivedAt: "2026-11-27" }));
   assert.ok(!canAddQuizRecipients(quiz, "2026-11-27"));
-  const timed = { ...quiz, due: "2026-11-28", dueTime: "21:30:00" };
-  assert.ok(canAddQuizRecipients(timed, null, Date.parse("2026-11-28T14:29:59Z")));
-  assert.ok(!canAddQuizRecipients(timed, null, Date.parse("2026-11-28T14:30:00Z")));
-  const dateOnly = { ...quiz, due: "2026-11-28" };
-  assert.ok(canAddQuizRecipients(dateOnly, null, Date.parse("2026-11-28T16:59:59Z")));
-  assert.ok(!canAddQuizRecipients(dateOnly, null, Date.parse("2026-11-28T17:00:00Z")));
+  assert.ok(canAddQuizRecipients({ ...quiz, due: "2025-01-01", dueTime: "21:30:00" }));
+  assert.ok(canAddQuizRecipients({ ...quiz, due: "2025-01-01" }));
+  assert.ok(!canAddQuizRecipients({ ...quiz, status: "Canceled" }));
+  assert.ok(!canAddQuizRecipients({ ...quiz, parentId: "original" }));
 });
 
 function fixture() {
@@ -70,11 +70,11 @@ test("empty questions, prompts, choices and correct answers are linked to their 
   const fields = validateQuizFields(draft);
   assert.ok(fields["questions[0].prompt"]);
   assert.ok(fields["questions[0].options[0].text"]);
-  assert.ok(fields["questions[0].correctOptionId"]);
+  assert.ok(fields["questions[0].correctOptionIds"]);
   assert.notEqual(fields["questions[0].options[1].text"], DUPLICATE_CHOICE);
   const quiz = fixture();
   quiz.questions[0].correctOptionId = "removed";
-  assert.match(validateQuizFields(quiz)["questions[0].correctOptionId"], /không còn/);
+  assert.match(validateQuizFields(quiz)["questions[0].correctOptionIds"], /không còn/);
 });
 test("validation rejects duplicate choices, invalid points and removed correct answers", () => {
   for (const mutate of [
@@ -176,4 +176,25 @@ test("weighted grading uses stable IDs even after reordering options", () => {
   assert.equal(result.correctCount, 1);
   assert.equal(gradeQuiz(quiz, {}).score, 0);
   assert.equal(gradeQuiz(quiz, { q1: "injected", q2: "injected" }).score, 0);
+});
+
+test("quiz answers use exact sets, ignore display order, and keep old single choices readable", () => {
+  const quiz = fixture();
+  const question = quiz.questions[0];
+  assert.deepEqual(correctChoices(question), ["a"]);
+  const normalized = quizQuestionPayload(question);
+  assert.equal("correctOptionId" in normalized, false);
+  question.options.push({ id: "c", text: "Other" });
+  question.correctOptionIds = toggleChoice(correctChoices(question), "b");
+  assert.deepEqual(validateQuizFields(quiz), {});
+  assert.equal(gradeQuiz(quiz, { q1: ["b", "a"] }).score, 3);
+  for (const answer of [[], ["a"], ["a", "b", "c"], ["a", "a"], ["a", "c"]])
+    assert.equal(gradeQuiz(quiz, { q1: answer }).score, 0);
+  question.correctOptionIds = toggleChoice(toggleChoice(question.correctOptionIds, "a"), "b");
+  assert.deepEqual(correctChoices(question), []);
+  assert.ok(validateQuizFields(quiz)["questions[0].correctOptionIds"]);
+  for (const invalid of [["a", "a"], ["a", "x"]]) {
+    question.correctOptionIds = invalid;
+    assert.ok(validateQuizFields(quiz)["questions[0].correctOptionIds"]);
+  }
 });

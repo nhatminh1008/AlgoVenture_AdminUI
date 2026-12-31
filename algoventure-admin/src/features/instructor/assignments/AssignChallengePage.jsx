@@ -1,23 +1,23 @@
+import { mayAssign } from "../workspace/assessmentPolicy";
 import { useActionToast } from "../../../shared/components/useActionToast";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Send } from "lucide-react";
 import { useAuth } from "../../../auth/useAuth";
 import { useText } from "../../../preferences/preferencesContext";
 import TemplateTable from "../workspace/TemplateTable";
-import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithErrorToast";
 import { PageHeader } from "../workspace/PageHeader";
 import InstructorBackLink from "../workspace/InstructorBackLink";
 import InstructorLink from "../workspace/InstructorLink";
 import { useInstructorNavigation } from "../workspace/useInstructorNavigation";
 import { useClassrooms } from "../workspace/useClassrooms";
+import { useClassRoster } from "../workspace/useClassRoster";
 import { useInstructorParams } from "../workspace/useInstructorParams";
-import { getDeliveredRecipientIds } from "../workspace/instructorWorkspaceService";
-import { pendingDelivery } from "./deliveryIntent";
+import { pendingDelivery, unresolvedChallengeDelivery } from "./deliveryIntent";
 import ClassroomWorkSettings from "../workspace/ClassroomWorkSettings";
 import { workSettings } from "../workspace/classroomWorkPolicy";
 import StudentRecipientPicker from "../workspace/StudentRecipientPicker";
-import { eligibleStudentIds, selectedStudentIds } from "../workspace/studentRecipients";
+import { checkCurrentClass, eligibleStudentIds, selectedStudentIds } from "../workspace/studentRecipients";
 import { startingOrderFieldErrors } from "../../../shared/curriculum/sortOrder";
 import { useClassroomDeadline } from "../workspace/useClassroomDeadline";
 
@@ -30,14 +30,14 @@ function ChallengeDelivery({ classroomId }) {
   const text = useText();
   const toast = useActionToast();
   const { user } = useAuth();
-  const { classData, assignmentTemplates, lessonName, deliverAssignment, refresh } = useClassrooms();
-  const { classroom, students: roster } = classData(classroomId);
+  const { assignmentTemplates, lessonName, deliverAssignment } = useClassrooms();
   const { open, finish } = useInstructorNavigation();
   const controls = useInstructorParams("page");
   const stepTemplate = controls.params.get("template");
   const [selectedTemplate, setSelectedTemplate] = useState(stepTemplate ?? "");
   const assignmentTemplateId = stepTemplate ?? selectedTemplate;
   const [recipientUserIds, setRecipientUserIds] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [settings, setSettings] = useState({ due: "" });
   const due = settings.due;
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -46,14 +46,10 @@ function ChallengeDelivery({ classroomId }) {
   const stepStart = useRef(null);
   const selected = assignmentTemplates.find((item) => item.id === assignmentTemplateId);
   const showRecipients = Boolean(stepTemplate && selected);
+  const { classroom, students: roster, reload } = useClassRoster(classroomId, showRecipients, isSubmitting);
   const deadline = useClassroomDeadline(settings, showRecipients);
-  const loadRecipients = useCallback(
-    () => showRecipients ? getDeliveredRecipientIds(classroomId, stepTemplate) : null,
-    [classroomId, showRecipients, stepTemplate],
-  );
-  const recipients = useApiDataWithErrorToast(loadRecipients, null);
-  const recipientsReady = !recipients.loading && !recipients.error && Array.isArray(recipients.data);
-  const eligibleIds = recipientsReady ? eligibleStudentIds(roster, recipients.data) : [];
+  // A new delivery is independent. Supplements use the existing assessment's recipients.
+  const eligibleIds = eligibleStudentIds(roster);
   const selectedUserIds = selectedStudentIds(eligibleIds, recipientUserIds);
 
   useEffect(() => {
@@ -85,38 +81,56 @@ function ChallengeDelivery({ classroomId }) {
     open(`/instructor/classes/${classroomId}/assign?${params}`);
   }
 
+  let pending = null;
+  if (showRecipients && user?.id) {
+    try {
+      pending = unresolvedChallengeDelivery(window.sessionStorage, user.id, classroomId, assignmentTemplateId);
+    } catch {
+      // The required write before a POST reports storage errors.
+    }
+  }
+
+  function startNew() {
+    if (!window.confirm(text("Đợt trước có thể đã được giao. Bỏ yêu cầu cũ và tạo đợt mới?",
+      "The earlier delivery may already exist. Discard that request and start a new one?"))) return;
+    pending.acknowledge();
+    setAttempt(count => count + 1);
+  }
+
   async function deliver(event) {
     event.preventDefault();
-    if (!user?.id || !selected || !classroom || classroom.archivedAt || !selectedUserIds.length || submitting.current || !deadline.validate()) return;
-    const values = { assignmentTemplateId, due, ...workSettings(settings), recipientUserIds: [...selectedUserIds].sort() };
-    setRecipientUserIds(selectedUserIds);
+    if (!user?.id || !selected || !mayAssign(classroom) || submitting.current || (!pending && (!selectedUserIds.length || !deadline.validate()))) return;
+    const values = pending?.values ?? { assignmentTemplateId, due, ...workSettings(settings), recipientUserIds: [...selectedUserIds].sort() };
     submitting.current = true;
     setIsSubmitting(true);
+    let intent;
     try {
       setOrderErrors({});
-      const intent = pendingDelivery(window.sessionStorage, user.id, classroomId, values);
+      if (!pending) await checkCurrentClass(classroomId, roster, text);
+      intent = pending ?? pendingDelivery(window.sessionStorage, user.id, classroomId, values);
       const assignment = await deliverAssignment(classroomId, { ...values, deliveryRequestId: intent.id });
       intent.acknowledge();
       const message = text("Đã giao bộ thử thách cho", "Challenge set assigned to") + " "
         + assignment.recipientCount + " " + text("sinh viên", assignment.recipientCount === 1 ? "student" : "students") + ".";
       finish({ message, levels: 2 });
     } catch (failure) {
-      if (deadline.showServerError(failure.fields)) return;
+      if ([400, 404, 409].includes(failure.status)) intent?.acknowledge();
+      if (!pending && deadline.showServerError(failure.fields)) return;
       setOrderErrors(startingOrderFieldErrors(failure.fields));
       toast(failure.message, true);
       if (failure.status === 400 || failure.status === 409)
-        await Promise.all([recipients.refresh(), refresh()]);
+        await reload();
     } finally {
       submitting.current = false;
       setIsSubmitting(false);
     }
   }
 
-  if (!classroom || classroom.archivedAt) {
+  if (!mayAssign(classroom)) {
     return (
       <div className="panel p-8">
         <InstructorBackLink />
-        <h1 className="text-xl font-bold">{text(classroom ? "Lớp học đã lưu trữ." : "Không tìm thấy lớp học")}</h1>
+        <h1 className="text-xl font-bold">{text(classroom ? "Lớp học không còn nhận bài mới." : "Không tìm thấy lớp học")}</h1>
       </div>
     );
   }
@@ -128,7 +142,7 @@ function ChallengeDelivery({ classroomId }) {
       {stepTemplate && !selected ? (
         <p role="alert" className="panel p-5">{text("Không tìm thấy bộ thử thách")}</p>
       ) : showRecipients ? (
-        <form onSubmit={deliver}>
+        <form key={attempt} onSubmit={deliver}>
           <fieldset className="instructor-compact-panel panel space-y-5 p-5" disabled={isSubmitting}>
             <p className="font-semibold">{selected.title} · {classroom.name}</p>
             {Object.keys(orderErrors).length > 0 && (
@@ -140,17 +154,19 @@ function ChallengeDelivery({ classroomId }) {
                   className="btn-secondary">{text("Mở bộ thử thách", "Open challenge set")}</InstructorLink>
               </div>
             )}
-            {recipients.loading && <p role="status">{text("Đang tải danh sách người đã nhận…", "Loading delivery recipients…")}</p>}
-            {recipients.error && !recipients.loading && (
-              <div role="alert" className="space-y-2">
-                <p>{text(recipients.error)}</p>
-                <button type="button" className="btn-secondary" onClick={recipients.refresh}>{text("Thử lại")}</button>
+            {pending ? <div className="space-y-3">
+              <p role="alert">{text("Lần giao trước chưa được xác nhận. Hãy thử lại yêu cầu cũ để tránh giao trùng.",
+                "The last delivery was not confirmed. Retry the original request to avoid duplicates.")}</p>
+              <p>{pending.values.recipientUserIds.length} {text("sinh viên", "students")} · {pending.values.due} {pending.values.dueTime} (UTC+7)</p>
+              <div className="instructor-action-bar">
+                <button type="button" className="btn-secondary" onClick={startNew}>{text("Giao lần mới", "Start new delivery")}</button>
+                <button type="submit" className="btn-primary">{text("Thử lại yêu cầu cũ", "Retry original delivery")}</button>
               </div>
-            )}
-            {recipientsReady && (
-              <StudentRecipientPicker students={roster} eligible={eligibleIds}
-                selected={selectedUserIds} onChange={setRecipientUserIds} />
-            )}
+            </div> : <>
+            <p className="text-sm text-portal-muted">{text("Đây là đợt giao mới. Để thêm sinh viên vào đợt cũ, chọn Quản lý bài rồi Giao bổ sung.",
+              "This creates a new assessment. To add recipients to an existing one, use Manage work and Add recipients.")}</p>
+            <StudentRecipientPicker students={roster} eligible={eligibleIds}
+              selected={selectedUserIds} followRoster={recipientUserIds === null} onChange={setRecipientUserIds} />
             <ClassroomWorkSettings values={settings} setValues={setSettings} required deadline={deadline} />
             <div className="instructor-action-bar">
               <InstructorBackLink plain className="btn-secondary">{text("Hủy", "Cancel")}</InstructorBackLink>
@@ -158,6 +174,7 @@ function ChallengeDelivery({ classroomId }) {
                 <Send size={16} aria-hidden="true" />{isSubmitting ? text("Đang lưu…") : text("Giao cho lớp")}
               </button>
             </div>
+            </>}
           </fieldset>
         </form>
       ) : (

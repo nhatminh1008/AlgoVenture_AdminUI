@@ -1,9 +1,14 @@
+import { reportIndex } from "./gradeSummary";
+import { scoreLabel, workPath } from "../workspace/assessmentPolicy";
 import { memo, useCallback, useEffect, useMemo } from "react";
 import { AlertCircle, Search } from "lucide-react";
-import { useText } from "../../../preferences/preferencesContext";
+import { useLocale, useText } from "../../../preferences/preferencesContext";
 import Pagination from "../../../shared/components/Pagination";
 import RecordTable from "../../../shared/components/RecordTable";
 import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithErrorToast";
+import { watchVisibleData } from "../../../shared/hooks/watchVisibleData";
+import { getClassroomState } from "../workspace/instructorWorkspaceService";
+import { buildClassIndex } from "../workspace/classIndex";
 import { usePagination } from "../../../shared/hooks/usePagination";
 import ClassroomFilter from "../classrooms/ClassroomFilter";
 import { useClassroomScope } from "../classrooms/useClassroomScope";
@@ -11,10 +16,11 @@ import InstructorBackLink from "../workspace/InstructorBackLink";
 import InstructorLink from "../workspace/InstructorLink";
 import { PageHeader } from "../workspace/PageHeader";
 import { filterStudents } from "./filterStudents";
-import { DueDate, QuizScore, RecordStatus, ReportLoad } from "./ProgressReporting";
-import { getAssignmentResults, getQuizResults, studentDetailsPath } from "./progressService";
+import { CreditedMakeup, DueDate, PracticeProgress, QuizScore, RecordStatus, RefreshReport, ReportLoad } from "./ProgressReporting";
+import { getAssignmentResults, getQuizResults, loadProgressWithGrades, studentDetailsPath } from "./progressService";
+import PracticeStatistics from "./AttemptStatistics";
 import { workOptions } from "./workOptions";
-import { useReportDate, useReportTime } from "./reportTime";
+import { useReportDate, useReportDeadline, useReportTime } from "./reportTime";
 
 const kinds = [
   ["assignments", "Bộ thử thách", "Challenge sets"],
@@ -23,7 +29,21 @@ const kinds = [
 
 export default function StudentProgressPage() {
   const text = useText();
-  const scope = useClassroomScope();
+  // Membership can stay unchanged while a learner submits, improves a score or receives a makeup.
+  // Fetch the current totals on entry instead of reusing the workspace opened before that result.
+  const { data, refresh, loading, error } = useApiDataWithErrorToast(getClassroomState, null);
+  const snapshot = useMemo(() => data && { ...data, ...buildClassIndex(data) }, [data]);
+  useEffect(() => watchVisibleData(refresh, { poll: true, paused: loading }), [refresh, loading]);
+  if (error) return <div className="panel p-5" role="alert">{text(error)}
+    <button className="btn-secondary ml-3" onClick={refresh}>{text("Thử lại")}</button>
+  </div>;
+  if (!snapshot) return <p role="status" className="panel p-5">{text("Đang tải kết quả…")}</p>;
+  return <ProgressView snapshot={snapshot} />;
+}
+
+function ProgressView({ snapshot }) {
+  const text = useText();
+  const scope = useClassroomScope(snapshot);
   const { controls } = scope;
   const { params, page, setPage, update } = controls;
   const kind = kinds.find(([value]) => value === params.get("tab"))?.[0] ?? "assignments";
@@ -43,7 +63,11 @@ export default function StudentProgressPage() {
   const tableSearch = params.toString();
   return <div className="mx-auto max-w-6xl">
     <InstructorBackLink />
-    <PageHeader title={text("Tiến độ học tập")} />
+    <PageHeader title={text("Tiến độ học tập")}>
+      {scope.classroom && <InstructorLink className="btn-secondary" to={workPath(scope.classroom.id, selected?.id)}>
+        {text("Bảng điểm hiện tại", "Current grades")}
+      </InstructorLink>}
+    </PageHeader>
     <section className="panel overflow-hidden">
       <div className="progress-filters" role="group" aria-label={text("Lọc tiến độ", "Filter progress")}>
         <label className="progress-search">
@@ -72,7 +96,8 @@ export default function StudentProgressPage() {
       </div>
       {scope.invalid ? <p role="alert" className="p-5">{text("Không tìm thấy lớp bạn phụ trách.")}</p>
         : selected ? <WorkRows key={`${kind}/${selected.id}`}
-          work={selected} kind={kind} page={page} setPage={setPage} query={query.trim()} tableSearch={tableSearch} classNames={scope.labels} />
+          work={selected} roster={snapshot.classData(selected.classId).students} kind={kind}
+          page={page} setPage={setPage} query={query.trim()} tableSearch={tableSearch} classNames={scope.labels} />
           : <ProgressTable rows={pagination.items} kind={kind} pagination={pagination} tableSearch={tableSearch} classNames={scope.labels} />}
     </section>
   </div>;
@@ -88,7 +113,8 @@ const WorkChoices = memo(function WorkChoices({ works, kind, classNames }) {
     <option value="">{works.length ? allWorkLabel : text("Chưa có bài được giao", "No assigned work")}</option>
     {workOptions(works, classNames).map(({ work, classroom, occurrence, deliveryId }) => (
       <option key={work.id} value={work.id}>
-        {[work.title, classroom, work.due ? reportDate(work.due) : text("Chưa đặt hạn"),
+        {[work.title, work.parentId && text(`Bù cho bài #${work.parentId.slice(-8)}`, `Makeup for #${work.parentId.slice(-8)}`),
+        classroom, work.due ? reportDate(work.due) : text("Chưa đặt hạn"),
         work.dueTime && work.dueTime.slice(0, 5) + " (UTC+7)",
         occurrence && text(`Lần giao ${occurrence}`, `Delivery ${occurrence}`),
         deliveryId && text(`Mã giao ${deliveryId}`, `Delivery ID ${deliveryId}`)].filter(Boolean).join(" · ")}
@@ -97,26 +123,37 @@ const WorkChoices = memo(function WorkChoices({ works, kind, classNames }) {
   </>;
 });
 
-function WorkRows({ work, kind, page, setPage, query, tableSearch, classNames }) {
+function WorkRows({ work, roster, kind, page, setPage, query, tableSearch, classNames }) {
   const text = useText();
   const { classId, id } = work;
   const getResults = kind === "quizzes" ? getQuizResults : getAssignmentResults;
-  const request = useApiDataWithErrorToast(useCallback(() => getResults(classId, id, page, query),
-    [getResults, classId, id, page, query]), null);
-  return <ReportLoad request={request}>{(data) => <>
-    <ProgressTable rows={data.items.map(({ student, assignment, quiz }) => ({
-      ...student, id: student.enrollmentId, classId, assignment, quiz,
-    }))} kind={kind} workId={id} pagination={{ ...data, setPage }} tableSearch={tableSearch} classNames={classNames} />
-    {page > 0 && !data.items.length && <button type="button" className="btn-secondary m-4" onClick={() => setPage(0)}>
-      {text("Về trang đầu")}
-    </button>}
-  </>}</ReportLoad>;
+  const request = useApiDataWithErrorToast(useCallback(() =>
+    loadProgressWithGrades(classId, () => getResults(classId, id, page, query), { workId: id, query }),
+  [getResults, classId, id, page, query]), null);
+  return <ReportLoad request={request} poll>{data => {
+    const bind = reportIndex(data.book, roster);
+    const rows = data.items.map(({ student, assignment, quiz }) => ({
+      ...student, id: student.enrollmentId, classId,
+      assignment: bind(student, assignment), quiz: bind(student, quiz),
+    }));
+    if (rows.some(row => row.assignment?.needsRefresh || row.quiz?.needsRefresh)) return <RefreshReport refresh={request.refresh} />;
+    return <>
+      {kind === "assignments" && data.book.works.find(item => item.id === id)?.status !== "Canceled" && <div className="border-t border-portal-line px-5 py-4">
+        <PracticeStatistics book={data.book} workId={id} />
+      </div>}
+      <ProgressTable rows={rows} kind={kind} workId={id} pagination={{ ...data, setPage }} tableSearch={tableSearch} classNames={classNames} />
+      {page > 0 && !data.items.length && <button type="button" className="btn-secondary m-4" onClick={() => setPage(0)}>
+        {text("Về trang đầu")}
+      </button>}
+    </>;
+  }}</ReportLoad>;
 }
 
 function ProgressTable({ rows, kind, workId, pagination, tableSearch, classNames }) {
   const text = useText();
+  const locale = useLocale();
   const reportTime = useReportTime();
-  const reportDate = useReportDate();
+  const reportDeadline = useReportDeadline();
 
   const columns = [
     {
@@ -133,28 +170,40 @@ function ProgressTable({ rows, kind, workId, pagination, tableSearch, classNames
 
   if (workId && kind === "assignments") columns.push(
     { key: "status", title: text("Trạng thái"), render: ({ assignment }) => <RecordStatus record={assignment} compact /> },
-    { key: "items", title: text("Mục đã hoàn thành"), render: ({ assignment }) => `${assignment.completedItems} / ${assignment.assignedItems}` },
+    { key: "score", title: text("Điểm", "Score"), render: ({ assignment }) => <QuizScore record={assignment} /> },
+    { key: "items", title: text("Mục đã hoàn thành"), render: ({ assignment }) => <PracticeProgress record={assignment} /> },
+    { key: "submitted", title: text("Hoàn thành (UTC+7)"), render: ({ assignment }) =>
+      <>{reportTime(assignment.submittedAt)}{!assignment.canceled && <CreditedMakeup result={assignment.official} practice />}</> },
     { key: "due", title: text("Hạn (UTC+7)"), render: ({ assignment }) => <DueDate record={assignment} /> },
   );
   else if (workId && kind === "quizzes") columns.push(
     { key: "status", title: text("Trạng thái nộp", "Submission status"), render: ({ quiz }) => <RecordStatus record={quiz} quiz compact /> },
     { key: "score", title: text("Điểm", "Score"), render: ({ quiz }) => <strong className="text-portal-ink">
-      <QuizScore points={quiz.statistics.bestPoints} maxPoints={quiz.maxPoints} />
+      <QuizScore record={quiz} points={quiz.statistics.bestPoints} maxPoints={quiz.maxPoints} />
     </strong> },
     { key: "due", title: text("Hạn (UTC+7)"), render: ({ quiz }) => <DueDate record={quiz} /> },
-    { key: "submitted", title: text("Nộp gần nhất (UTC+7)", "Latest submission (UTC+7)"), render: ({ quiz }) => reportTime(quiz.statistics.latestSubmittedAt) },
+    { key: "submitted", title: text("Lượt tính điểm (UTC+7)", "Graded submission (UTC+7)"), render: ({ quiz }) =>
+      <>{reportTime(quiz.submittedAt)}{!quiz.canceled && <CreditedMakeup result={quiz.official} />}</> },
   );
   else {
     if (kind === "assignments") columns.push({
       key: "practice", title: text("Mục hoàn thành", "Items completed"),
-      render: (student) => <span className="tabular-nums">{student.completedLessons} / {student.assignedLessons}</span>,
+      render: (student) => student.assignedLessons
+        ? <span className="tabular-nums">{student.completedLessons} / {student.assignedLessons}</span> : "—",
     });
     if (kind === "quizzes") columns.push({
+      key: "average", title: text("Điểm quiz trung bình", "Quiz average"), render: student => scoreLabel(student.score, locale),
+    }, {
       key: "quizzes", title: text("Quiz đã nộp"), render: (student) => student.quizzesSubmitted,
     });
     columns.push({
       key: "due", title: text("Hạn sắp tới (UTC+7)", "Next due date (UTC+7)"),
-      render: (student) => student.nextDue ? <time dateTime={student.nextDue}>{reportDate(student.nextDue)}</time> : "—",
+      render: student => {
+        const deadline = kind === "quizzes"
+          ? { dueAt: student.nextQuizDueAt, preciseDeadline: student.nextQuizPreciseDeadline }
+          : { dueAt: student.nextGameDueAt, preciseDeadline: student.nextGamePreciseDeadline };
+        return deadline.dueAt ? <time dateTime={deadline.dueAt}>{reportDeadline(deadline)}</time> : "—";
+      },
     });
     const overdueTitles = {
       assignments: text("Mục thực hành quá hạn", "Overdue practice items"),

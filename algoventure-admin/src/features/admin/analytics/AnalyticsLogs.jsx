@@ -9,6 +9,9 @@ import { actionLabel, actionLabels, roleLabels } from "../recordLabels.js";
 import { saveBlob } from "../../../api/apiClient";
 import { useActionToast } from "../../../shared/components/useActionToast";
 import { featureTitles } from "../feature-flags/featureLabels";
+import { maintenanceLocalTime } from "../settings/maintenanceSettings";
+import { assessmentAuditDetails, classroomAuditDetails } from "./classroomAudit";
+import { incidentStatuses } from "../../instructor/workspace/recoveryPolicy";
 import { exportAuditLog, getAdminAuditLog } from "./adminAnalyticsService";
 
 const emptyFilter = { query: "", kind: "", fromDate: "", toDate: "" };
@@ -22,17 +25,33 @@ const outcomeLabels = {
 };
 
 function describeChange(field, text) {
-  const [key, value] = field.split("=");
+  const [key, ...parts] = field.split("=");
+  const value = parts.join("=");
   const titles = {
     enabled: text("Trạng thái"), status: text("Trạng thái"), timeLimit: text("Thời gian chung (giây)", "Default time (seconds)"),
     hintsAllowed: text("Gợi ý từng bước", "Step hints"), sortOrder: text("Chiều sắp xếp", "Sort order"),
     prerequisites: text("Bài tiên quyết", "Prerequisites"), timeLimitsByDifficulty: text("Thời gian riêng", "Time overrides"),
     difficulty: text("Độ khó", "Difficulty"),
+    maintenanceEstimatedEndAt: text("Dự kiến mở lại (UTC+7)", "Estimated return (UTC+7)"),
+    sceneVersion: text("Phiên bản màn chơi", "Scene version"),
+    compatibleWithPrevious: text("Tương thích với lượt cũ", "Compatible with earlier attempts"),
+    scope: text("Phạm vi", "Scope"),
+    startsAt: text("Bắt đầu (UTC+7)", "Starts (UTC+7)"),
+    endsAt: text("Kết thúc (UTC+7)", "Ends (UTC+7)"),
   };
   const display = titles[key] ?? text(fieldLabels[key] || key);
   if (!value) return display;
-  const names = { true: text("Bật", "On"), false: text("Tắt", "Off"), Publish: text("Đã công bố", "Published"), Unpublished: text("Chưa công bố", "Unpublished") };
-  return display + " · " + value.split(">").map((item) => names[item] ?? item).join(" → ");
+  const names = {
+    true: key === "compatibleWithPrevious" ? text("Có", "Yes") : text("Bật", "On"),
+    false: key === "compatibleWithPrevious" ? text("Không", "No") : text("Tắt", "Off"),
+    Publish: text("Hoạt động", "Available"), Unpublished: text("Đang bảo trì", "Under maintenance"),
+    platform: text("Toàn nền tảng", "Entire platform"), none: text("Chưa xác định", "Not specified"),
+  };
+  return display + " · " + value.split(">").map(item => {
+    if (Object.hasOwn(names, item)) return names[item];
+    if (["startsAt", "endsAt", "maintenanceEstimatedEndAt"].includes(key)) return maintenanceLocalTime(item).replace("T", " ") || item;
+    return item;
+  }).join(" → ");
 }
 
 function AuditAction({ row, text }) {
@@ -42,13 +61,29 @@ function AuditAction({ row, text }) {
     : target;
   const details = [];
   if (targetDetail) details.push([text("Tài khoản đích"), targetDetail]);
-  const id = row.changedFields?.find((field) => field.startsWith("id="))?.slice(3);
-  if (id) {
-    const title = row.action === "feature.configure" && Object.hasOwn(featureTitles, id) ? text(...featureTitles[id]) : id;
-    details.push([text("Mục cấu hình", "Configured item"), title]);
+  const membership = classroomAuditDetails(row);
+  const assessment = assessmentAuditDetails(row);
+  if (membership) {
+    if (membership.classId) details.push([text("Mã lớp", "Class ID"), membership.classId]);
+    if (membership.reason) details.push([text("Lý do loại khỏi lớp", "Reason for removal"), membership.reason]);
+  } else if (assessment) {
+    if (assessment.workId) details.push([text("Mã đợt", "Assessment ID"), assessment.workId]);
+    if (assessment.parentId) details.push([text("Mã bài gốc", "Original assessment ID"), assessment.parentId]);
+    if (assessment.userId) details.push([text("Mã tài khoản sinh viên", "Student account ID"), assessment.userId]);
+    if (assessment.count) details.push([text("Số người nhận", "Recipients"), assessment.count]);
+    if (assessment.status) details.push([text("Trạng thái"), Object.hasOwn(incidentStatuses, assessment.status)
+      ? text(...incidentStatuses[assessment.status]) : assessment.status]);
+    if (assessment.reason) details.push([text("Lý do", "Reason"), assessment.reason]);
+  } else {
+    const id = row.changedFields?.find((field) => field.startsWith("id="))?.slice(3);
+    if (id && row.action !== "maintenance.schedule") {
+      const title = row.action === "feature.configure" && Object.hasOwn(featureTitles, id) ? text(...featureTitles[id]) : id;
+      details.push([text("Mục cấu hình", "Configured item"), title]);
+    }
+    const changes = row.changedFields?.filter((field) => !field.startsWith("id="));
+    if (changes?.length) details.push([row.action === "maintenance.schedule" ? text("Lịch bảo trì", "Maintenance window") : text("Trường đã đổi"),
+      changes.map((field) => describeChange(field, text)).join(", ")]);
   }
-  const changes = row.changedFields?.filter((field) => !field.startsWith("id="));
-  if (changes?.length) details.push([text("Trường đã đổi"), changes.map((field) => describeChange(field, text)).join(", ")]);
   if (row.action === "user.role_change" && row.outcome) {
     details.push(
       [text("Vai trò cũ", "Previous role"), text(roleLabels[row.previousRole] ?? row.previousRole ?? "—")],
@@ -65,7 +100,7 @@ function AuditAction({ row, text }) {
         <dl className="mt-1 space-y-1">
           {details.map(([label, value]) => (
             <div key={label} className="flex flex-wrap gap-x-2">
-              <dt className="font-medium">{label}</dt><dd>{value}</dd>
+              <dt className="font-medium">{label}</dt><dd className="min-w-0 whitespace-pre-wrap wrap-anywhere">{value}</dd>
             </div>
           ))}
         </dl>

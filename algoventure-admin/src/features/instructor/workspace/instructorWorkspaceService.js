@@ -40,10 +40,6 @@ export function deliverAssignment(classroomId, values) {
   return api(`/instructor/classes/${encodeURIComponent(classroomId)}/assignment-deliveries`, { method: "POST", body: values });
 }
 
-export function getDeliveredRecipientIds(classroomId, templateId) {
-  return api(`/instructor/classes/${encodeURIComponent(classroomId)}/assignment-deliveries/${encodeURIComponent(templateId)}/recipients`);
-}
-
 export function saveClassroom(values, id) {
   return api(id ? "/instructor/classes/" + encodeURIComponent(id) : "/instructor/classes", {
     method: id ? "PUT" : "POST",
@@ -57,18 +53,4 @@ export function getClassroomJoinCode(classId) {
 
 export function issueClassroomJoinCode(classId) {
   return api(`/instructor/classes/${encodeURIComponent(classId)}/join-code`, { method: "POST" });
-}
-
-export function fetchQuizRecipientOptions(classId, quizId) {
-  return api(`/instructor/classes/${encodeURIComponent(classId)}/quizzes/${encodeURIComponent(quizId)}/recipients`);
-}
-
-export function addQuizRecipients(classId, quizId, recipientUserIds) {
-  return api(`/instructor/classes/${encodeURIComponent(classId)}/quizzes/${encodeURIComponent(quizId)}/recipients`, {
-    method: "POST", body: { recipientUserIds },
-  });
-}
-
-export function closeQuiz(id) {
-  return api("/instructor/assignments/" + encodeURIComponent(id) + "/close", { method: "POST" });
 }

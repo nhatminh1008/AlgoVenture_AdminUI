@@ -1,3 +1,5 @@
+import { mayAssign } from "./assessmentPolicy.js";
+
 const emptyClass = { students: [], assignments: [], quizzes: [] };
 
 // Keep references to the original records in API order, including archived work.
@@ -17,7 +19,7 @@ export function buildClassIndex(state) {
   }
   return {
     classData: id => byId.get(id) ?? emptyClass,
-    activeClasses: classes.filter(item => !item.archivedAt),
+    activeClasses: classes.filter(mayAssign),
     enrollmentCount,
   };
 }

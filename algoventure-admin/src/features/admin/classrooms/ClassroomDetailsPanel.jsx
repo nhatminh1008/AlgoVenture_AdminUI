@@ -8,6 +8,7 @@ import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithEr
 import AdminDetailsDialog from "../AdminDetailsDialog";
 import RecordTable from "../../../shared/components/RecordTable";
 import RecordBadge from "../RecordBadge";
+import { makeupScope } from "../../../shared/curriculum/challengeStages";
 
 export default function ClassroomDetailsPanel({ classroom, onClose }) {
   const text = useText();
@@ -25,6 +26,9 @@ export default function ClassroomDetailsPanel({ classroom, onClose }) {
       key: "title", title: text("Tên bộ thử thách", "Challenge set name"), layout: "primary",
       render: (set) => <>
         {set.title}
+        {set.parentId && <small className="block wrap-anywhere">
+          {text("Bù cho bài", "Makeup for")} #{set.parentId.slice(-8)} · {makeupScope(set, text)}
+        </small>}
         {set.description && <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{set.description}</p>}
       </>,
     },
@@ -37,7 +41,7 @@ export default function ClassroomDetailsPanel({ classroom, onClose }) {
     },
     {
       key: "status", title: text("Trạng thái"),
-      render: (set) => <RecordBadge value={set.archivedAt ? "Đã lưu trữ" : set.status === "Active" ? "Publish" : set.status} />,
+      render: (set) => <RecordBadge value={set.archivedAt && set.status !== "Canceled" ? "Đã lưu trữ" : set.status === "Active" ? "Publish" : set.status} />,
     },
   ];
   return <AdminDetailsDialog title={classroom.name} onClose={onClose}>

@@ -2,14 +2,14 @@ import { useActionToast } from "../../../shared/components/useActionToast";
 import { useText } from "../../../preferences/preferencesContext";
 import { Navigate, useLocation, useParams } from "react-router-dom";
 import { useState } from "react";
-import { Lock, Pencil, Send } from "lucide-react";
+import { Pencil, Send } from "lucide-react";
 import { PageHeader } from "../workspace/PageHeader";
 import InstructorBackLink from "../workspace/InstructorBackLink";
 import InstructorLink from "../workspace/InstructorLink";
 import { useClassrooms } from "../workspace/useClassrooms";
 import QuizPreview from "./QuizPreview";
 import { canAddQuizRecipients, canEditQuiz, getQuizStatusLabel } from "./quizStatus";
-import QuizAdditionalRecipients from "./QuizAdditionalRecipients";
+import { workPath, mayAssign } from "../workspace/assessmentPolicy";
 import { progressResultsPath } from "../workspace/useInstructorNavigation";
 import QuizQuestionResults from "./QuizResults";
 import { copyQuizToLibrary, quizTemplatePath } from "./quizTemplateService";
@@ -38,8 +38,8 @@ export default function QuizDetailPage() {
   }
 
   if (params.get("tab") === "recipients") {
-    return <QuizAdditionalRecipients key={quiz.id} classroom={classroom} quiz={quiz}
-      available={canAddQuizRecipients(quiz, classroom.archivedAt)} />;
+    const canAdd = mayAssign(classroom) && canAddQuizRecipients(quiz, classroom.archivedAt);
+    return <Navigate replace to={workPath(classId, quizId, canAdd ? "recipients" : null)} />;
   }
   return <QuizDetailContent key={quiz.id} classroom={classroom} quiz={quiz}
     showQuestions={quiz.status !== "Draft" && params.get("tab") === "questions"} />;
@@ -47,9 +47,7 @@ export default function QuizDetailPage() {
 function QuizDetailContent({ classroom, quiz, showQuestions }) {
   const text = useText();
   const toast = useActionToast();
-  const { markQuizClosed } = useClassrooms();
   const { finish } = useInstructorNavigation();
-  const [closing, setClosing] = useState(false);
   const [copying, setCopying] = useState(false);
   const questions = Array.isArray(quiz.questions) ? quiz.questions : [];
 
@@ -65,21 +63,6 @@ function QuizDetailContent({ classroom, quiz, showQuestions }) {
     }
   }
 
-  async function close() {
-    if (closing || !window.confirm(text(
-      "Đóng bài trắc nghiệm? Học viên sẽ dừng nộp bài mới. Kết quả đã ghi được giữ lại.",
-      "Close this quiz? Learners will no longer be able to submit. Existing results are kept.",
-    ))) return;
-    setClosing(true);
-    try {
-      await markQuizClosed(quiz.id);
-      toast(text("Đã đóng bài trắc nghiệm.", "Quiz closed."));
-    } catch (failure) {
-      toast(failure.message, true);
-    } finally {
-      setClosing(false);
-    }
-  }
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -99,7 +82,7 @@ function QuizDetailContent({ classroom, quiz, showQuestions }) {
         {quiz.status !== "Draft" && <button type="button" className="btn-secondary" disabled={copying} onClick={() => void copyToLibrary()}>
           {text("Sao chép vào thư viện", "Copy to quiz library")}
         </button>}
-        {canEditQuiz(quiz, classroom.archivedAt) && <>
+        {mayAssign(classroom) && canEditQuiz(quiz, classroom.archivedAt) && <>
           <InstructorLink className="btn-secondary" to={`/instructor/classes/${classroom.id}/quizzes/${quiz.id}/edit`}>
             <Pencil size={16} />{text("Chỉnh sửa bản nháp")}
           </InstructorLink>
@@ -107,19 +90,24 @@ function QuizDetailContent({ classroom, quiz, showQuestions }) {
             <Send size={16} />{text("Giao cho lớp", "Assign to class")}
           </InstructorLink>
         </>}
-        {canAddQuizRecipients(quiz, classroom.archivedAt) && (
+        {mayAssign(classroom) && canAddQuizRecipients(quiz, classroom.archivedAt) && (
           <InstructorLink className="btn-primary" to="?tab=recipients">
             <Send size={16} aria-hidden="true" />{text("Giao bổ sung", "Assign to more students")}
           </InstructorLink>
         )}
-        {quiz.status === "Published" && !quiz.archivedAt && !classroom.archivedAt && (
-          <button type="button" className="btn-secondary" disabled={closing} onClick={close}>
-            <Lock aria-hidden="true" size={16} />
-            {closing ? text("Đang lưu…") : text("Đóng bài trắc nghiệm", "Close quiz")}
-          </button>
-        )}
+        {quiz.status !== "Draft" && <InstructorLink className="btn-secondary" to={workPath(classroom.id, quiz.id)}>
+          {text("Quản lý bài", "Manage work")}
+        </InstructorLink>}
       </PageHeader>
-      {showQuestions ? <QuizQuestionResults classId={classroom.id} quizId={quiz.id} /> : <>
+      {quiz.parentId && <p className="mb-4 text-sm">
+        {quiz.status === "Canceled"
+          ? text("Đợt bù đã hủy của", "Canceled makeup for")
+          : text("Đợt bù do lỗi hệ thống. Điểm hợp lệ cao nhất được tính một lần cho", "System incident makeup. The highest valid score counts once toward")}{" "}
+        <InstructorLink className="font-semibold underline" to={workPath(classroom.id, quiz.parentId)}>
+          {text("bài gốc", "the original assessment")} · #{quiz.parentId.slice(-8)}
+        </InstructorLink>
+      </p>}
+      {showQuestions ? <QuizQuestionResults classId={classroom.id} quizId={quiz.id} canceled={quiz.status === "Canceled"} /> : <>
       <section className="instructor-compact-panel panel mb-6 space-y-3 p-6">
         <div className="flex flex-wrap gap-3 text-xs text-slate-500">
           <span className="font-semibold text-portal-purple-strong">
@@ -129,11 +117,13 @@ function QuizDetailContent({ classroom, quiz, showQuestions }) {
           <span>{questions.length} {text(" câu hỏi")}</span>
           <span>
             {questions.reduce((sum, question) => sum + (question?.points ?? 0), 0)}{" "}
-            {text("điểm")}
+            {text("tổng trọng số", "total weight")}
           </span>
           <span>{quiz.due ? `${text("Hạn (UTC+7)")} · ${quiz.due.split("-").reverse().join("/") + (quiz.dueTime ? " " + quiz.dueTime.slice(0, 5) : "")}` : text("Chưa đặt hạn")}</span>
           <span>{text("Nộp một lần", "One submission")}</span>
-          {quiz.recipientCount != null && <span>{quiz.recipientCount} {text("sinh viên nhận bài", quiz.recipientCount === 1 ? "recipient" : "recipients")}</span>}
+          {quiz.durationMinutes && <span>{quiz.durationMinutes} {text("phút", "minutes")}</span>}
+          {quiz.answersPublished && <span>{text("Đã công bố đáp án", "Answers published")}</span>}
+          {quiz.recipientCount != null && <span>{quiz.recipientCount} {text("sinh viên từng được giao", quiz.recipientCount === 1 ? "total recipient" : "total recipients")}</span>}
         </div>
         {quiz.description && (
           <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">

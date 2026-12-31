@@ -11,7 +11,9 @@ test("missing and invalid dates are attributed to the date field", () => {
   assert.deepEqual(classroomDeadlineStatus({ due: "invalid" }, noon), { field: "due", reason: "invalidDate" });
 });
 
-test("a quiz can omit the deadline, and a supplied deadline uses the same UTC+7 cutoff", () => {
+test("a supplemental delivery can retain its current deadline, but new quizzes require a calendar date", () => {
+  assert.deepEqual(classroomDeadlineStatus({ due: "" }, noon), { field: "due", reason: "required" });
+  assert.equal(classroomDeadlineStatus({ due: "2028-02-31" }, noon).reason, "invalidDate");
   const optional = { required: false };
   assert.deepEqual(classroomDeadlineStatus({ due: "", dueTime: "" }, noon, optional), {});
   assert.deepEqual(classroomDeadlineStatus({ due: "", dueTime: "23:57" }, noon, optional),

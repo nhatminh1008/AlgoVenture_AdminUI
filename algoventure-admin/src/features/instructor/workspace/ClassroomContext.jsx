@@ -2,14 +2,13 @@ import { useText } from "../../../preferences/preferencesContext";
 import { useEffect, useMemo } from "react";
 import { ClassroomContext } from "./useClassrooms";
 import { buildClassIndex } from "./classIndex";
+import { withAnswerVisibility } from "./assessmentPolicy";
 import { refreshOnFocus } from "./refreshOnFocus";
 import { useAuth } from "../../../auth/useAuth";
 import { createCurriculum } from "../../../shared/curriculum/curriculumCatalog";
 import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithErrorToast";
 import { deliverQuizTemplate } from "../quizzes/quizTemplateService";
 import {
-  addQuizRecipients,
-  closeQuiz,
   deleteAssignmentTemplate,
   deliverAssignment,
   duplicateAssignmentTemplate,
@@ -44,25 +43,13 @@ export function ClassroomProvider({ children }) {
     if (collection === "quizzes" && result.status === "Published") await refresh();
     return result;
   }
-  async function markQuizClosed(id) {
-    await closeQuiz(id);
-    setData((previous) => ({
-      ...previous,
-      quizzes: previous.quizzes.map((quiz) => quiz.id === id ? { ...quiz, status: "Closed" } : quiz),
-    }));
-    await refresh();
-  }
   async function remove(collection, deleteRecord, id, classWork = false) {
     await deleteRecord(id);
-    const archivedAt = new Date().toISOString();
+    if (classWork) return refresh();
     setData((previous) => ({
       ...previous,
-      [collection]: previous[collection].flatMap((item) => {
-        if (item.id !== id) return [item];
-        return classWork && item.status !== "Draft" ? [{ ...item, archivedAt }] : [];
-      }),
+      [collection]: previous[collection].filter(item => item.id !== id),
     }));
-    if (classWork) await refresh();
   }
   async function deliver(classroomId, values) {
     const assignment = await save("assignments", (body) => deliverAssignment(classroomId, body), values);
@@ -90,6 +77,9 @@ export function ClassroomProvider({ children }) {
         lessonName: (id) => text(curriculum.lessonName(id)),
         instructor: user,
         refresh,
+        recordAnswerVisibility: saved => setData(previous => ({
+          ...previous, quizzes: withAnswerVisibility(previous.quizzes, saved),
+        })),
         saveClass: (v, id) => save("classes", saveClassroom, v, id),
         saveAssignmentTemplate: (v, id) => save("assignmentTemplates", saveAssignmentTemplate, v, id),
         duplicateAssignmentTemplate: (id) => save("assignmentTemplates", duplicateAssignmentTemplate, id),
@@ -99,9 +89,6 @@ export function ClassroomProvider({ children }) {
         deliverAssignment: deliver,
         deliverQuizTemplate: (classId, values) =>
           save("quizzes", (body) => deliverQuizTemplate(classId, body), values),
-        addQuizRecipients: (classId, quizId, recipients) =>
-          save("quizzes", (body) => addQuizRecipients(classId, quizId, body), recipients, quizId),
-        markQuizClosed,
       }}
     >
       {retry}

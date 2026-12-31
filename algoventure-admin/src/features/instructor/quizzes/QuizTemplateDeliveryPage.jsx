@@ -1,3 +1,4 @@
+import { mayAssign } from "../workspace/assessmentPolicy";
 import { useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Send } from "lucide-react";
@@ -12,8 +13,9 @@ import InstructorBackLink from "../workspace/InstructorBackLink";
 import InstructorLink from "../workspace/InstructorLink";
 import { PageHeader } from "../workspace/PageHeader";
 import StudentRecipientPicker from "../workspace/StudentRecipientPicker";
-import { eligibleStudentIds, selectedStudentIds } from "../workspace/studentRecipients";
+import { checkCurrentClass, eligibleStudentIds, selectedStudentIds } from "../workspace/studentRecipients";
 import { useClassrooms } from "../workspace/useClassrooms";
+import { useClassRoster } from "../workspace/useClassRoster";
 import { useClassroomDeadline } from "../workspace/useClassroomDeadline";
 import { useInstructorNavigation } from "../workspace/useInstructorNavigation";
 import { useInstructorParams } from "../workspace/useInstructorParams";
@@ -40,12 +42,10 @@ function QuizDeliveryForm({ templateId, classId, selectClass, templates, setting
   const text = useText();
   const toast = useActionToast();
   const { user } = useAuth();
-  const { classData, activeClasses, deliverQuizTemplate, refresh } = useClassrooms();
+  const { activeClasses, deliverQuizTemplate } = useClassrooms();
   const { finish } = useInstructorNavigation();
   const { data, loading, error, refresh: refreshTemplates } = templates;
   const template = data.find(item => item.id === templateId);
-  const { classroom: current, students: roster } = classData(classId);
-  const classroom = current?.archivedAt ? undefined : current;
   const [selection, setSelection] = useState(null);
   function readPending(room) {
     if (!room || !user?.id) return null;
@@ -59,10 +59,12 @@ function QuizDeliveryForm({ templateId, classId, selectClass, templates, setting
   const [pending, setPending] = useState(() => readPending(classId));
   const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
+  const { classroom: current, students: roster, reload } = useClassRoster(classId, Boolean(classId), busy);
+  const classroom = mayAssign(current) ? current : undefined;
   const eligible = eligibleStudentIds(roster);
   const recipients = selectedStudentIds(eligible, selection);
   const validation = template ? validateQuizTemplate(template) : "";
-  const deadline = useClassroomDeadline(settings, Boolean(template && !validation), { required: false });
+  const deadline = useClassroomDeadline(settings, Boolean(template && !validation));
 
   function startNewDelivery() {
     if (!window.confirm(text(
@@ -81,9 +83,10 @@ function QuizDeliveryForm({ templateId, classId, selectClass, templates, setting
     setBusy(true);
     let intent;
     try {
-      const values = pending?.values ?? { quizTemplateId: template.id, due: settings.due || null, ...workSettings(settings),
+      const values = pending?.values ?? { quizTemplateId: template.id, due: settings.due, ...workSettings(settings),
+        ...(settings.durationMinutes ? { durationMinutes: Number(settings.durationMinutes) } : {}),
         recipientUserIds: [...recipients].sort() };
-      if (!pending) setSelection(recipients);
+      if (!pending) await checkCurrentClass(classId, roster, text);
       intent = pending ?? pendingDelivery(window.sessionStorage, user.id, classId, values);
       const quiz = await deliverQuizTemplate(classId, { ...values, deliveryRequestId: intent.id });
       intent.acknowledge();
@@ -98,7 +101,7 @@ function QuizDeliveryForm({ templateId, classId, selectClass, templates, setting
       }
       if (!pending && deadline.showServerError(failure.fields)) return;
       toast(translateQuizError(failure.message, text), true);
-      if (failure.status === 409) await refresh();
+      if (failure.status === 409) await reload();
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -145,14 +148,15 @@ function QuizDeliveryForm({ templateId, classId, selectClass, templates, setting
             )}</p>
             <p>{text("Sinh viên", "Students")}: {pending.values.recipientUserIds.length} · {pending.values.due
               ? [pending.values.due, pending.values.dueTime, "(UTC+7)"].filter(Boolean).join(" ")
-              : text("Chưa đặt hạn", "No due date")}</p>
+              : text("Chưa đặt hạn", "No due date")}
+              {pending.values.durationMinutes && ` · ${pending.values.durationMinutes} ${text("phút", "min")}`}</p>
             <div className="instructor-action-bar">
               <button type="button" className="btn-secondary" onClick={startNewDelivery}>{text("Giao lần mới", "Start new delivery")}</button>
               <button type="submit" className="btn-primary">{text("Thử lại yêu cầu cũ", "Retry original delivery")}</button>
             </div>
           </div> : <>
-            {classroom && <StudentRecipientPicker students={roster} eligible={eligible} selected={recipients} onChange={setSelection} quiz />}
-            <ClassroomWorkSettings values={settings} setValues={setSettings} quiz deadline={deadline} />
+            {classroom && <StudentRecipientPicker students={roster} eligible={eligible} selected={recipients} followRoster={selection === null} onChange={setSelection} quiz />}
+            <ClassroomWorkSettings values={settings} setValues={setSettings} quiz required deadline={deadline} />
             <div className="instructor-action-bar">
               <InstructorLink className="btn-secondary" to={quizTemplatePath(template.id, "edit", classId)}>
                 {text("Quay lại đề quiz", "Back to quiz template")}

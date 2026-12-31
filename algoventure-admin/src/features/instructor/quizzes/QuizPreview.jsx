@@ -5,13 +5,12 @@ import { useText } from "../../../preferences/preferencesContext";
 import { useState } from "react";
 import { CheckCircle2, RotateCcw, Eye } from "lucide-react";
 import { gradeQuiz } from "./quizPreviewScoring";
-import { translateQuizError, validateQuizTemplate } from "./quizValidation";
+import { correctChoices, toggleChoice, translateQuizError, validateQuizTemplate } from "./quizValidation";
 
 export default function QuizPreview({ quiz: savedQuiz }) {
   const text = useText();
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
-  const [answerNotice, setAnswerNotice] = useState(false);
   const quiz = {
     ...savedQuiz,
     questions: Array.isArray(savedQuiz.questions)
@@ -37,7 +36,7 @@ export default function QuizPreview({ quiz: savedQuiz }) {
           <div>
             <p className="mb-2 text-sm text-slate-500">{text("Kết quả làm thử")}</p>
             <p className="text-2xl font-bold text-portal-purple-strong">
-              {result.score}/{result.maxScore} {text(" điểm")}
+              {Number((100 * result.score / result.maxScore).toFixed(2))}/100 {text(" điểm")}
             </p>
             <p className="mt-1 text-xs text-slate-500">
               {text("Đúng ")} {result.correctCount}/{quiz.questions.length} {text(" câu")}
@@ -48,7 +47,6 @@ export default function QuizPreview({ quiz: savedQuiz }) {
             onClick={() => {
               setAnswers({});
               setResult(null);
-              setAnswerNotice(false);
               pagination.setPage(0);
             }}
           >
@@ -57,17 +55,11 @@ export default function QuizPreview({ quiz: savedQuiz }) {
           </button>
         </div>
       )}
+      <p className="my-4 text-sm text-portal-muted">{text("Có thể chọn nhiều đáp án hoặc bỏ trống. Chỉ chọn đúng và đủ mới có điểm.", "Select all correct choices or leave blank. Only exact matches earn points.")}</p>
       <form
         className="space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
-          const unanswered = quiz.questions.findIndex((question) => !answers[question.id]);
-          if (unanswered >= 0) {
-            setAnswerNotice(true);
-            pagination.setPage(Math.floor(unanswered / 10));
-            return;
-          }
-          setAnswerNotice(false);
           setResult(gradeQuiz(quiz, answers));
         }}
       >
@@ -90,18 +82,17 @@ export default function QuizPreview({ quiz: savedQuiz }) {
               {question.options.map((option, optionIndex) => (
                 <label
                   key={option.id}
-                  className={`instructor-pick flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-sm ${result && option.id === question.correctOptionId ? "border-portal-line-strong bg-portal-lavender text-portal-ink" : result && answers[question.id] === option.id ? "border-red-200 bg-red-50 text-red-800" : "border-slate-200 text-slate-600"}`}
+                  className={`instructor-pick flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-sm ${result && correctChoices(question).includes(option.id) ? "border-portal-line-strong bg-portal-lavender text-portal-ink" : result && answers[question.id]?.includes(option.id) ? "border-red-200 bg-red-50 text-red-800" : "border-slate-200 text-slate-600"}`}
                 >
                   <input
-                    aria-required="true"
                     className="mt-1 accent-portal-purple"
-                    type="radio"
+                    type="checkbox"
                     name={`answer-${question.id}`}
-                    checked={answers[question.id] === option.id}
+                    checked={answers[question.id]?.includes(option.id) ?? false}
                     onChange={() =>
                       setAnswers((previous) => ({
                         ...previous,
-                        [question.id]: option.id,
+                        [question.id]: toggleChoice(previous[question.id] ?? [], option.id),
                       }))
                     }
                   />
@@ -111,7 +102,7 @@ export default function QuizPreview({ quiz: savedQuiz }) {
                   <span className="min-w-0 whitespace-pre-wrap break-words">
                     {option.text}
                   </span>
-                  {result && option.id === question.correctOptionId && (
+                  {result && correctChoices(question).includes(option.id) && (
                     <CheckCircle2 size={17} className="ml-auto shrink-0" />
                   )}
                 </label>
@@ -120,16 +111,12 @@ export default function QuizPreview({ quiz: savedQuiz }) {
             {result && (
               <div className="mt-4 rounded-lg bg-slate-50 p-4 text-sm leading-6 text-slate-600">
                 <p className="font-semibold">
-                  {answers[question.id] === question.correctOptionId
+                  {result.results[pagination.page * 10 + offset].correct
                     ? text("Trả lời đúng")
                     : text("Chưa đúng")}{" "}
                   {text("· Đáp án:")}{" "}
-                  {String.fromCharCode(
-                    65 +
-                      question.options.findIndex(
-                        (option) => option.id === question.correctOptionId,
-                      ),
-                  )}
+                  {question.options.flatMap((option, index) =>
+                    correctChoices(question).includes(option.id) ? [String.fromCharCode(65 + index)] : []).join(", ")}
                 </p>
                 {question.explanation && (
                   <p className="mt-2 whitespace-pre-wrap break-words">
@@ -140,7 +127,6 @@ export default function QuizPreview({ quiz: savedQuiz }) {
             )}
           </fieldset>
         ))}
-        {answerNotice && <p role="alert">{text("Hãy trả lời tất cả câu hỏi trước khi nộp.", "Answer every question before submitting.")}</p>}
         {!result && (
           <button className="btn-primary" type="submit">
             {text("Nộp bài làm thử")}

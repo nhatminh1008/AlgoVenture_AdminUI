@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { eligibleStudentIds, selectedStudentIds } from "../src/features/instructor/workspace/studentRecipients.js";
+import { checkCurrentClass, eligibleStudentIds, selectedStudentIds } from "../src/features/instructor/workspace/studentRecipients.js";
 
 const students = [{ id: "enrollment-1", userId: "a" }, { id: "enrollment-2", userId: "b" }];
 
@@ -21,4 +21,26 @@ test("a previously assigned challenge recipient is omitted and a classroom with 
   assert.deepEqual(selectedStudentIds(eligible, null), ["b"]);
   assert.deepEqual(selectedStudentIds(eligible, ["a", "b"]), ["b"]);
   assert.deepEqual(selectedStudentIds(eligibleStudentIds([]), null), []);
+});
+
+test("new deliveries recheck the class and stop for roster, access and availability changes", async t => {
+  const state = { classId: "room", departures: [], students: students.map(row => ({ ...row, classId: "room", name: row.userId })) };
+  const fetch = t.mock.method(globalThis, "fetch", async path => {
+    assert.equal(path, "/api/instructor/classes/room/roster");
+    return Response.json(state);
+  });
+  const verify = () => checkCurrentClass("room", students, vi => vi);
+  await verify();
+  state.students[1].unavailable = true;
+  assert.deepEqual(eligibleStudentIds(state.students), ["a"]);
+  await assert.rejects(verify(), { status: 409 });
+  state.students[1].unavailable = false;
+  state.students.push({ userId:"new", classId:"room", name:"Bình" });
+  await assert.rejects(verify(), /Bình/);
+  state.lockedAt = "2028-01-01";
+  await assert.rejects(verify(), /tạm khóa/);
+  state.lockedAt = null;
+  state.exportedAt = "2028-01-01";
+  await assert.rejects(verify(), /không còn nhận bài/);
+  assert.equal(fetch.mock.callCount(), 5);
 });

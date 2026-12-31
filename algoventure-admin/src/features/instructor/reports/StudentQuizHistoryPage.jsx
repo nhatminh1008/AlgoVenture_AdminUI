@@ -7,12 +7,28 @@ import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithEr
 import { useClassrooms } from "../workspace/useClassrooms";
 import InstructorLink from "../workspace/InstructorLink";
 import { progressResultsPath } from "../workspace/useInstructorNavigation";
-import { DueDate, QuizScore, RecordStatus, ReportLoad, StudentReportCard, StudentReportHeader } from "./ProgressReporting";
+import { CreditedMakeup, DueDate, QuizScore, RecordStatus, ReportLoad, StudentReportCard, StudentReportHeader } from "./ProgressReporting";
 import { useReportTime } from "./reportTime";
-import { getQuizAttempt, getStudentQuiz, studentProgressPath } from "./progressService";
+import { Duration } from "./AttemptStatistics";
+import { resultReason } from "./gradeSummary";
+import { getStudentQuiz, studentProgressPath } from "./progressService";
 import { useInstructorParams } from "../workspace/useInstructorParams";
 
 const answerLabels = { CORRECT: "Đúng", INCORRECT: "Sai", BLANK: "Bỏ trống", UNKNOWN: "Không đủ dữ liệu" };
+
+export function AttemptScore({ quiz, attempt }) {
+  const text = useText();
+  if (quiz.canceled) return <>
+    <QuizScore record={quiz} />
+    <span className="block text-xs text-portal-muted wrap-anywhere">
+      {text("Đã hủy", "Canceled")}{quiz.reason && quiz.reason !== "CANCELED" && ` · ${quiz.reason}`}
+    </span>
+  </>;
+  // The server reconciles this receipt's percentage. A different receipt may
+  // supply the overall quiz grade. Only older payloads omit the percentage.
+  return <QuizScore record={Object.hasOwn(attempt, "score") ? { officialScore: attempt.score } : undefined}
+    points={attempt.earnedPoints} maxPoints={attempt.maxPoints} />;
+}
 
 export default function StudentQuizHistoryPage() {
   const { classId, enrollmentId, quizId } = useParams();
@@ -29,17 +45,20 @@ function StudentQuizHistory({ classId, enrollmentId, quizId }) {
   const controls = useInstructorParams("attemptPage");
   const { page } = controls;
   const attemptId = controls.params.get("attemptId");
-  const request = useApiDataWithErrorToast(useCallback(() => getStudentQuiz(path, page), [path, page]), null);
+  const request = useApiDataWithErrorToast(useCallback(() =>
+    getStudentQuiz(path, page, attemptId), [path, page, attemptId]), null);
   const data = request.data;
   const columns = [
     { key: "submittedAt", title: text("Thời điểm nộp (UTC+7)"), layout: "primary", render: (attempt) => reportTime(attempt.submittedAt) },
-    { key: "score", title: text("Điểm", "Score"), render: (attempt) => <QuizScore
-      points={attempt.earnedPoints} maxPoints={attempt.maxPoints} /> },
+    { key: "score", title: text("Điểm lượt", "Attempt score"), render: (attempt) => <AttemptScore quiz={data.quiz} attempt={attempt} /> },
+    { key: "reason", title: text("Cách nộp", "Submission method"), render: attempt => resultReason(attempt.reason, text) },
+    { key: "duration", title: text("Thời gian làm bài", "Duration"), render: attempt => <Duration seconds={attempt.durationSeconds} /> },
     { key: "actions", title: text("Thao tác"), layout: "actions", render: (attempt) => {
       const next = new URLSearchParams(controls.params);
       next.set("attemptId", attempt.id);
       next.delete("answers");
       return <InstructorLink className="btn-row-action" to={`?${next}`} replace={Boolean(attemptId)}
+        onClick={attempt.id === attemptId ? request.refresh : undefined}
         aria-current={attempt.id === attemptId ? "true" : undefined}>{text("Xem câu trả lời")}</InstructorLink>;
     } },
   ];
@@ -50,10 +69,13 @@ function StudentQuizHistory({ classId, enrollmentId, quizId }) {
       {data && <InstructorLink className="btn-secondary"
         to={progressResultsPath(classId, "quizzes", quizId)}>{text("Kết quả của lớp")}</InstructorLink>}
     </StudentReportHeader>
-    <ReportLoad request={request}>{({ student, quiz, attempts }) => <>
+    <ReportLoad request={request} poll>{({ student, quiz, attempts, review, reviewError }) => <>
       <StudentReportCard student={student}>
         <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
           <RecordStatus record={quiz} quiz />
+          <strong>{text("Điểm chính thức", "Official grade")} · <QuizScore record={quiz} points={quiz.statistics.bestPoints} maxPoints={quiz.maxPoints} /></strong>
+          {quiz.submittedAt && <div><span className="text-portal-muted">{text("Lượt tính điểm (UTC+7)", "Graded submission (UTC+7)")}</span>
+            <div>{reportTime(quiz.submittedAt)}</div>{!quiz.canceled && <CreditedMakeup result={quiz} />}</div>}
           <div><span className="text-portal-muted">{text("Hạn (UTC+7)")}</span><div><DueDate record={quiz} /></div></div>
           <div><span className="text-portal-muted">{text("Lượt đã nộp")}</span><div><strong>{quiz.statistics.submissions}</strong></div></div>
         </div>
@@ -68,26 +90,26 @@ function StudentQuizHistory({ classId, enrollmentId, quizId }) {
           {text("Về trang đầu")}
         </button>}
       </section>
-      {attemptId && <QuizAttemptReview key={attemptId} path={path} attemptId={attemptId} />}
+      {attemptId && <QuizAttemptReview quiz={quiz} data={review} error={reviewError} refresh={request.refresh} />}
     </>}</ReportLoad>
   </div>;
 }
 
-function QuizAttemptReview({ path, attemptId }) {
+function QuizAttemptReview({ data, error, refresh, quiz }) {
   const reportTime = useReportTime();
   const text = useText();
   const controls = useInstructorParams("attemptPage");
   const needsReview = controls.params.get("answers") === "review";
-  const request = useApiDataWithErrorToast(useCallback(() => getQuizAttempt(path, attemptId), [path, attemptId]), null);
   return <section className="mt-5">
-    <ReportLoad request={request}>{(data) => {
+    <ReportLoad request={{ data, error, refresh }}>{(data) => {
       const rows = data.answers.map((answer, index) => ({ ...answer, number: index + 1 }))
         .filter((answer) => !needsReview || ["INCORRECT", "BLANK"].includes(answer.outcome));
       return <div className="panel overflow-hidden">
         <div className="space-y-2 p-5">
           <h2 className="font-bold">{text("Câu trả lời của lượt nộp")}</h2>
           <p className="text-sm text-portal-muted">{reportTime(data.attempt.submittedAt)} · {text("Điểm", "Score")}{" "}
-            <QuizScore points={data.attempt.earnedPoints} maxPoints={data.attempt.maxPoints} />
+            <AttemptScore quiz={quiz} attempt={data.attempt} />
+            {" · "}<Duration seconds={data.attempt.durationSeconds} />
           </p>
           {data.hasUnknownAnswers && <p className="text-sm text-amber-800">{text("Dữ liệu của lượt nộp này chỉ cho phép đối chiếu những câu có đủ căn cứ.")}</p>}
           <label className="flex min-h-10 items-center gap-2 text-sm">
@@ -102,8 +124,8 @@ function QuizAttemptReview({ path, attemptId }) {
               <h3 className="font-semibold wrap-anywhere">{answer.number}. {answer.prompt ?? answer.questionId}</h3>
               <span className={`instructor-badge ${answer.outcome === "INCORRECT" ? "text-red-700" : ""}`}>{text(answerLabels[answer.outcome] ?? "Không đủ dữ liệu")}</span>
             </div>
-            {answer.selectedOption != null && <p className="text-sm text-portal-muted wrap-anywhere">
-              {text("Đã chọn")} · {answer.selectedOption}
+            {(answer.selectedOptions?.length > 0 || answer.selectedOption != null) && <p className="text-sm text-portal-muted wrap-anywhere">
+              {text("Đã chọn")} · {answer.selectedOptions?.length ? answer.selectedOptions.join(" · ") : answer.selectedOption}
             </p>}
           </li>)}
         </ol>

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pendingDelivery, unresolvedQuizDelivery } from "../src/features/instructor/assignments/deliveryIntent.js";
+import { pendingDelivery, unresolvedChallengeDelivery, unresolvedQuizDelivery } from "../src/features/instructor/assignments/deliveryIntent.js";
 import { workSettings } from "../src/features/instructor/workspace/classroomWorkPolicy.js";
 
 function browserSession() {
@@ -85,4 +85,24 @@ test("quiz retries do not share request IDs with challenge sets or deliveries to
   assert.equal(pendingDelivery(session, "instructor", "other-class", quiz, () => "other-quiz").id, "other-quiz");
   first.acknowledge();
   assert.equal(pendingDelivery(session, "instructor", "class", quiz, () => "new-quiz").id, "new-quiz");
+});
+
+test("a quiz timer is preserved on retry and a separate duration receives its own request", () => {
+  const session = browserSession();
+  const values = { quizTemplateId: "q", due: "2029-02-05", dueTime: null, recipientUserIds: ["a"], durationMinutes: 35 };
+  pendingDelivery(session, "u", "c", values, () => "first");
+  assert.deepEqual(unresolvedQuizDelivery(session, "u", "c", "q").values, values);
+  assert.equal(pendingDelivery(session, "u", "c", { ...values, durationMinutes: 20 }, () => "second").id, "second");
+});
+
+test("a challenge retry preserves the original roster, date and request ID across reloads", () => {
+  const session = browserSession();
+  const values = { ...delivery, dueTime: "21:01" };
+  const original = pendingDelivery(session, "teacher", "room", values);
+  const retry = unresolvedChallengeDelivery(session, "teacher", "room", values.assignmentTemplateId);
+  assert.equal(retry.id, original.id);
+  assert.deepEqual(retry.values, { ...values, recipientUserIds: ["a","b"] });
+  assert.equal(unresolvedQuizDelivery(session, "teacher", "room", values.assignmentTemplateId), null);
+  retry.acknowledge();
+  assert.equal(unresolvedChallengeDelivery(session, "teacher", "room", values.assignmentTemplateId), null);
 });

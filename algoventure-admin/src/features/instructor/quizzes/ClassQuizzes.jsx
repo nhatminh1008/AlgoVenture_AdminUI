@@ -1,3 +1,4 @@
+import { mayAssign, workPath } from "../workspace/assessmentPolicy";
 import { dueLabel } from "../workspace/classroomWorkPolicy";
 import Pagination from "../../../shared/components/Pagination";
 import RecordTable from "../../../shared/components/RecordTable";
@@ -12,15 +13,16 @@ import { getQuizStatusLabel } from "./quizStatus";
 import ClassWorkRemovalButton from "../workspace/ClassWorkRemovalButton";
 import ClassWorkArchiveFilter from "../workspace/ClassWorkArchiveFilter";
 
-export default function ClassQuizzes({ classId }) {
+export default function ClassQuizzes({ classId, room }) {
   const text = useText();
   const { classData, quizzes, removeQuiz } = useClassrooms();
-  const { classroom, quizzes: classQuizzes } = classData(classId);
+  const { classroom: stored, quizzes: classQuizzes } = classData(classId);
+  const classroom = room ?? stored;
   const controls = useInstructorParams("quizPage");
   const showArchived = controls.params.get("archived") === "1";
   const rows = classroom?.archivedAt ? classQuizzes :
     (classId ? classQuizzes : quizzes).filter(quiz => Boolean(quiz.archivedAt) === showArchived);
-  const addQuizPath = classroom && !classroom.archivedAt && !showArchived
+  const addQuizPath = mayAssign(classroom) && !showArchived
     ? `/instructor/quizzes?${new URLSearchParams({ classId })}` : null;
   const pagination = usePagination(rows, classId, controls);
   const columns = [
@@ -28,15 +30,18 @@ export default function ClassQuizzes({ classId }) {
       key: "title", title: text("Tên bộ câu hỏi", "Quiz name"), layout: "primary",
       render: (quiz) => <>
         <div className="font-semibold text-slate-900 wrap-anywhere">{quiz.title}</div>
+        {quiz.parentId && <InstructorLink className="text-xs underline" to={workPath(quiz.classId, quiz.parentId)}>
+          {text("Bù cho bài", "Makeup for")} #{quiz.parentId.slice(-8)}
+        </InstructorLink>}
         {quiz.description && <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-500 wrap-anywhere">{quiz.description}</p>}
       </>,
     },
     ...(!classId ? [{ key: "class", title: text("Lớp học"), render: (quiz) => classData(quiz.classId).classroom?.name }] : []),
     { key: "questions", title: text("Số câu hỏi"), render: (quiz) => quiz.questions.length },
-    { key: "points", title: text("Tổng điểm"), render: (quiz) => quiz.questions.reduce((sum, question) => sum + question.points, 0) },
+    { key: "points", title: text("Tổng trọng số", "Total weight"), render: (quiz) => quiz.questions.reduce((sum, question) => sum + question.points, 0) },
     { key: "due", title: text("Hạn hoàn thành"), render: (quiz) => dueLabel(quiz) || text("Chưa đặt") },
     {
-      key: "recipients", title: text("Người nhận", "Recipients"),
+      key: "recipients", title: text("Từng được giao", "All recipients"),
       render: ({ recipientCount }) => recipientCount === null ? text("Cả lớp", "Whole class") : recipientCount ?? "—",
     },
     {
@@ -59,7 +64,10 @@ export default function ClassQuizzes({ classId }) {
             <InstructorLink className="btn-row-action" aria-label={`${text("Xem và làm thử")}: ${quiz.title}`} to={`${quizUrl}?tab=preview`}>
               <Eye aria-hidden="true" />{text("Xem và làm thử")}
             </InstructorLink>
-            {classroom && !classroom.archivedAt && !quiz.archivedAt &&
+            {quiz.status !== "Draft" && <InstructorLink className="btn-row-action" to={workPath(quiz.classId, quiz.id)}>
+              {text("Quản lý bài", "Manage work")}
+            </InstructorLink>}
+            {mayAssign(classroom) && quiz.status === "Draft" && !quiz.archivedAt &&
               <ClassWorkRemovalButton item={quiz} onRemove={removeQuiz} />}
           </div>
         );

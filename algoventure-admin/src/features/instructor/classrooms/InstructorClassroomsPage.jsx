@@ -33,6 +33,8 @@ export default function InstructorClassroomsPage() {
         {item.archivedAt && (
           <div className="mt-1"><span className="instructor-badge instructor-badge-closed">{text("Đã lưu trữ")}</span></div>
         )}
+        {item.lockedAt && <div className="text-xs text-amber-800">{text("Đang khóa kỹ thuật", "Technical lock")}</div>}
+        {item.exportedAt && <div className="text-xs text-portal-muted">{text("Đã xuất bảng điểm cuối", "Grades exported")}</div>}
         {item.description && <p className="mt-1 line-clamp-2 text-xs font-normal leading-5 text-slate-500 wrap-anywhere">{item.description}</p>}
       </>,
     },

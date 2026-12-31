@@ -1,10 +1,13 @@
-import { validateQuizTemplate } from "./quizValidation.js";
+import { correctChoices, validateQuizTemplate } from "./quizValidation.js";
 
 export function gradeQuiz(quiz, answers) {
   const error = validateQuizTemplate(quiz);
   if (error) throw new Error(error);
   const results = quiz.questions.map((question) => {
-    const correct = answers[question.id] === question.correctOptionId;
+    const value = answers[question.id];
+    const selected = Array.isArray(value) ? value : value == null ? [] : [value];
+    const expected = correctChoices(question);
+    const correct = expected.length === selected.length && expected.every(id => selected.includes(id));
     return {
       questionId: question.id,
       correct,

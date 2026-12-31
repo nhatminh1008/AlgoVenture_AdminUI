@@ -21,11 +21,16 @@ export function classroomDeadlineStatus(values, now = Date.now(), { required = t
   }
 
   const date = due.replace(/^\d{5,6}(?=-)/, (year) => `+${year.padStart(6, "0")}`);
+  const calendarDate = Date.parse(`${date}T00:00:00Z`);
+  if (!Number.isFinite(calendarDate) || new Date(calendarDate).toISOString().split("T")[0] !== date)
+    return { field: "due", reason: "invalidDate" };
   const dayEnd = Date.parse(`${date}T00:00:00+07:00`) + DAY_MS;
   if (!Number.isFinite(dayEnd)) return { field: "due", reason: "invalidDate" };
   if (now >= dayEnd) return { field: "due", reason: "pastDate" };
 
   const { dueTime } = workSettings(values);
+  if (dueTime && !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(dueTime))
+    return { field: "dueTime", reason: "invalidTime", recheckAt: dayEnd };
   const cutoff = dueTime ? Date.parse(`${date}T${dueTime}+07:00`) : dayEnd;
   if (!Number.isFinite(cutoff)) return { field: "dueTime", reason: "invalidTime", recheckAt: dayEnd };
   if (now >= cutoff) return { field: "dueTime", reason: "pastTime", recheckAt: dayEnd };

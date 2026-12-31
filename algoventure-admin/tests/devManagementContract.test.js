@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { changeUserRole, createUser, lockUser, setUserLocked } from "../src/features/admin/users/userService.js";
 import { listClassroomMembers, setClassroomLocked } from "../src/features/admin/classrooms/adminClassroomService.js";
-import { closeQuiz, removeAssignment, removeQuiz } from "../src/features/instructor/workspace/instructorWorkspaceService.js";
+import { performWorkAction } from "../src/features/instructor/workspace/assessmentService.js";
+import { removeAssignment, removeQuiz } from "../src/features/instructor/workspace/instructorWorkspaceService.js";
 
 test("administration and quiz writes use the Backend dev routes and CSRF", async (t) => {
   const calls = [];
@@ -28,7 +29,7 @@ test("administration and quiz writes use the Backend dev routes and CSRF", async
   await setClassroomLocked("class/1", true);
   await setClassroomLocked("class/1", false);
   await listClassroomMembers("class/1");
-  await closeQuiz("quiz/1");
+  await performWorkAction({id:"quiz/1", kind:"quiz"}, "close", {reason:"Checked all results"});
   await removeAssignment("challenge/2");
   await removeQuiz("quiz/1");
 
@@ -43,7 +44,7 @@ test("administration and quiz writes use the Backend dev routes and CSRF", async
     ["PUT", "/api/admin/classes/class%2F1/lock", { locked: true }],
     ["PUT", "/api/admin/classes/class%2F1/lock", { locked: false }],
     ["GET", "/api/admin/classes/class%2F1/members", undefined],
-    ["POST", "/api/instructor/assignments/quiz%2F1/close", undefined],
+    ["POST", "/api/instructor/assignments/quiz%2F1/close", {reason:"Checked all results"}],
     ["DELETE", "/api/instructor/assignments/challenge%2F2", undefined],
     ["DELETE", "/api/instructor/quizzes/quiz%2F1", undefined],
   ]);
