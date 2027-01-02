@@ -1,14 +1,15 @@
 import { createContext, useContext, useEffect, useReducer } from "react";
+import { Check, Circle, RefreshCw } from "lucide-react";
 import { refreshOnFocus } from "../workspace/refreshOnFocus";
 import { watchVisibleData } from "../../../shared/hooks/watchVisibleData";
 import InstructorLink from "../workspace/InstructorLink";
 import { dueSoon, gradeExplanation } from "./gradeSummary";
 import { scoreLabel } from "../workspace/assessmentPolicy";
 import { useLocale, useText } from "../../../preferences/preferencesContext";
-import InstructorBackLink from "../workspace/InstructorBackLink";
+import { ProgressBackLink } from "./StudentProgressLinks";
 import { PageHeader } from "../workspace/PageHeader";
 import { StudentIdentity } from "../classrooms/StudentIdentity";
-import { useReportDate, useReportDeadline } from "./reportTime";
+import { reportDate, useReportDeadline } from "./reportTime";
 import "./StudentProgress.css";
 
 const practiceLabels = {
@@ -26,33 +27,50 @@ export function PracticeOutcome({ item }) {
   const text = useText();
   if (!item) return "—";
   const label = practiceLabels[item.status];
-  return label ? text(...label) : text(item.completedAt ? "Đã hoàn thành" : "Chưa hoàn thành");
-}
-
-export function PracticeScore({ item, canceled }) {
-  const locale = useLocale();
-  const text = useText();
-  if (!item) return "—";
-  return <div className="tabular-nums">
-    <strong>{scoreLabel(canceled ? 0 : item.score, locale)}</strong>
-    {!canceled && item.stages?.length > 0 && <div className="mt-1 text-xs text-portal-muted">
-      {item.stages.map(stage => `${text("Chặng", "Stage")} ${stage.stage} · ${scoreLabel(stage.score, locale)}`).join(" / ")}
+  const done = item.status === "COMPLETED" || Boolean(item.completedAt);
+  return <div>
+    <span className={`record-badge ${done ? "record-badge-active" : "record-badge-pending"}`}>
+      {label ? text(...label) : text(done ? "Đã hoàn thành" : "Chưa hoàn thành")}
+    </span>
+    {item.stages?.length > 1 && <div className="mt-1 text-xs text-portal-muted tabular-nums">
+      {item.stages.filter(stage => stage.passed).length}/{item.stages.length} {text("chặng", "stages")}
     </div>}
   </div>;
 }
 
-export function PracticeProgress({ record }) {
+export function PracticeScore({ item, canceled, makeup = false }) {
+  const locale = useLocale();
   const text = useText();
-  if (record.needsRefresh || !record.assignedItems) return "—";
-  return <span className="tabular-nums">
-    {record.completedItems}/{record.assignedItems} {text("thuật toán", "algorithms")}
-    {record.totalStages > 0 && <> · {record.passedStages}/{record.totalStages} {text("chặng", "stages")}</>}
-  </span>;
+  if (!item) return "—";
+  const stages = item.stages ?? [];
+  const singleStage = stages.length === 1 ? stages[0] : null;
+  return <div className="tabular-nums">
+    <strong>{scoreLabel(canceled ? 0 : item.score, locale)}</strong>
+    {singleStage && (makeup || singleStage.stage !== 1) &&
+      <span className="block text-xs text-portal-muted">{text("Chặng", "Stage")} {singleStage.stage}</span>}
+    {!canceled && stages.length > 1 && <ul className="progress-stage-scores">
+      {stages.map(stage => <li key={stage.stage}>
+        {stage.passed ? <Check size={14} aria-hidden="true" /> : <Circle size={11} aria-hidden="true" />}
+        <span>{text("Chặng", "Stage")} {stage.stage}</span>
+        <span className="pl-1.5 text-right">{scoreLabel(stage.score, locale)}</span>
+        <span className="sr-only">{stage.passed ? text("Đã qua", "Passed") : text("Chưa qua", "Not passed")}</span>
+      </li>)}
+    </ul>}
+  </div>;
+}
+
+export function PracticeProgress({ completed, assigned, showBar = false }) {
+  const text = useText();
+  if (!assigned || completed == null) return "—";
+  return <>
+    <span className="tabular-nums">{completed}/{assigned} {text("thuật toán", assigned === 1 ? "algorithm" : "algorithms")}</span>
+    {showBar && <progress aria-label={text("Thuật toán đã hoàn thành", "Completed algorithms")}
+      value={completed} max={assigned} />}
+  </>;
 }
 
 export function DueDate({ record }) {
   const reportDeadline = useReportDeadline();
-  const reportDate = useReportDate();
   const text = useText();
   const deadline = record.official ?? { dueAt: record.cutoff, preciseDeadline: record.preciseDeadline };
   if (deadline.dueAt) return <time dateTime={deadline.dueAt}>{reportDeadline(deadline)}</time>;
@@ -70,9 +88,9 @@ export function CreditedMakeup({ result, results, practice = false }) {
   return <span className="block text-xs text-portal-muted">
     {practice ? text("Giờ nộp từ đợt bù", "Submission time from makeup")
       : text("Tính điểm từ đợt bù", "Score from makeup")} #{result.creditedMakeupId.slice(-8)}
-    {dueAt && <> · {source?.preciseDeadline === false
+    {dueAt && <span className="block">{source?.preciseDeadline === false
       ? text("Hạn bù (UTC+7)", "Makeup deadline (UTC+7)")
-      : text("Đợt bù kết thúc lúc (UTC+7)", "Makeup cutoff (UTC+7)")} {formatDeadline({ dueAt, preciseDeadline: source?.preciseDeadline })}</>}
+      : text("Đợt bù kết thúc lúc (UTC+7)", "Makeup cutoff (UTC+7)")} {formatDeadline({ dueAt, preciseDeadline: source?.preciseDeadline })}</span>}
   </span>;
 }
 
@@ -101,20 +119,29 @@ export function RecordStatus({ record, quiz = false, compact = false }) {
   const result = record.official ?? record;
   const blocked = record.reception === "OPEN" && !record.canceled && (!done || result.replacement) &&
     (result.canPlay === false || record.canPlay === false);
-  const explanation = gradeExplanation(record.official ?? record, record.canceled, text);
+  // The gradebook needs a standalone reason, but this view already labels completion and closure.
+  const overdue = !done && !record.canceled && record.timing === "OVERDUE";
+  const repeated = !record.canceled && ((done && result.reason === "COMPLETED")
+    || (record.reception === "CLOSED" && result.reason === "CLOSED") || (overdue && result.reason === "NOT_STARTED"));
+  const explanation = record.canceled && (!result.reason || result.reason === "CANCELED")
+    ? "" : gradeExplanation(repeated ? { ...result, reason: null } : result, record.canceled, text);
+  const reviewing = result.verifyingMakeupId || ["VERIFYING", "CONFIRMED"].includes(result.incidentStatus);
   return <div className="space-y-1">
     <div className="flex flex-wrap items-center gap-2">
-      <span className="font-medium">{text(progress)}</span>
-      {record.canceled && <span className="instructor-badge">{text("Đã hủy", "Canceled")}</span>}
+      {record.canceled
+        ? <span className="record-badge record-badge-inactive">{text("Đã hủy", "Canceled")}</span>
+        : <span className={`record-badge ${done ? "record-badge-active" : "record-badge-pending"}`}>{text(progress)}</span>}
       {record.work?.parentId && <span className="instructor-badge">{text("Bù cho bài", "Makeup for")} #{record.work.parentId.slice(-8)}</span>}
-      {!done && !record.canceled && record.timing === "OVERDUE" && <span className="progress-overdue">{text("Quá hạn")}</span>}
+      {overdue && <span className="progress-overdue">
+        {result.reason === "NOT_STARTED" ? text("Quá hạn chưa làm", "Not started by deadline") : text("Quá hạn")}
+      </span>}
       {blocked && <span className="instructor-badge">{text("Chưa thể làm bài", "Currently unavailable")}</span>}
       {!record.canceled && !blocked && result.replacement && <span className="instructor-badge">
         {text("Còn lượt thay thế", "Replacement available")}
       </span>}
       {dueSoon(record) && <span className="instructor-badge instructor-badge-draft">{text("Sắp đến hạn")}</span>}
     </div>
-    {explanation && <div className="text-xs text-portal-muted">{explanation}</div>}
+    {explanation && <div className={reviewing ? "record-badge progress-review" : "text-xs text-portal-muted wrap-anywhere whitespace-pre-line"}>{explanation}</div>}
     {reception && !record.canceled && !(compact && record.timing === "OVERDUE") && <div className="text-xs text-portal-muted">{text(reception)}</div>}
   </div>;
 }
@@ -127,7 +154,10 @@ export function RefreshReport({ refresh, deadlineChanged, resultChanged }) {
       : resultChanged
         ? text("Kết quả vừa thay đổi. Hãy tải lại để xem dữ liệu mới nhất.", "Results changed. Refresh to see the latest data.")
         : text("Danh sách lớp vừa thay đổi. Hãy tải lại kết quả.", "Class membership changed. Refresh to load the current results.")}
-    <button className="btn-secondary" type="button" onClick={refresh}>{text("Tải lại", "Refresh")}</button>
+    <button className="btn-row-action btn-row-action-icon progress-icon" type="button" onClick={refresh}
+      aria-label={text("Tải lại", "Refresh")} data-tip={text("Tải lại", "Refresh")}>
+      <RefreshCw aria-hidden="true" />
+    </button>
   </div>;
 }
 
@@ -158,12 +188,14 @@ export function ReportLoad({ request, children, poll = false }) {
   return <InsideReport.Provider key={revision} value={true}>{children(request.data)}</InsideReport.Provider>;
 }
 
-export function StudentReportHeader({ backLabel, classId, className, title, children }) {
+export function StudentReportHeader({ classId, className, title, children }) {
   const text = useText();
   return <>
-    <InstructorBackLink>{backLabel}</InstructorBackLink>
-    {className && <InstructorLink className="instructor-touch-link mb-2 flex w-fit text-sm font-semibold text-portal-purple-strong"
-      to={`/instructor/classes/${classId}?tab=students`}>{text("Lớp")} · {className}</InstructorLink>}
+    <div className="mb-3 flex items-center gap-3">
+      <ProgressBackLink />
+      {className && <InstructorLink className="instructor-touch-link flex min-w-0 items-center text-sm font-semibold text-portal-purple-strong wrap-anywhere"
+        to={`/instructor/classes/${classId}?tab=students`}>{text("Lớp")} {className}</InstructorLink>}
+    </div>
     <PageHeader title={title}>{children}</PageHeader>
   </>;
 }

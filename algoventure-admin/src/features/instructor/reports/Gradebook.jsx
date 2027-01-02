@@ -4,11 +4,11 @@ import { useClassrooms } from "../workspace/useClassrooms";
 import { useInstructorParams } from "../workspace/useInstructorParams";
 import { scoreLabel, withAnswerVisibility, workActions, workPath } from "../workspace/assessmentPolicy";
 import InstructorLink from "../workspace/InstructorLink";
-import { useReportDeadline, useReportTime } from "./reportTime";
+import { reportTime, useReportDeadline } from "./reportTime";
 import WorkActionDialog from "./WorkActionDialog";
 import PracticeStatistics from "./AttemptStatistics";
 import { IncidentStages, MakeupInfo, ReplacementStages } from "./RecoveryControls";
-import { CreditedMakeup } from "./ProgressReporting";
+import { CreditedMakeup, PracticeProgress, PracticeScore } from "./ProgressReporting";
 import RecordTable from "../../../shared/components/RecordTable";
 import { usePagination } from "../../../shared/hooks/usePagination";
 import Pagination from "../../../shared/components/Pagination";
@@ -40,7 +40,6 @@ export default function Gradebook({ classroom, request, members, refreshRoster }
 function GradebookContent({ request, classroom, controls, members, refreshRoster }) {
   const text = useText();
   const locale = useLocale();
-  const reportTime = useReportTime();
   const reportDeadline = useReportDeadline();
   const { classData, lessonName, recordAnswerVisibility } = useClassrooms();
   const { data, loading, reload, error } = request;
@@ -67,17 +66,17 @@ function GradebookContent({ request, classroom, controls, members, refreshRoster
       { key: "completed", title: text("Trạng thái"), render: row => row.result
         ? row.result.completed ? text("Đã hoàn thành", "Completed") : text("Chưa hoàn thành", "Incomplete") : "—" },
       { key: "score", title: text("Điểm / 100", "Score / 100"), render: row => scoreLabel(row.result?.score, locale) },
-      ...(work.kind === "practice" ? [{ key: "stages", title: text("Tiến độ chặng", "Stage progress"), render: row => {
+      ...(work.kind === "practice" ? [{ key: "stages", title: text("Tiến độ", "Progress"), render: row => {
         const counts = stageProgress(work, row.result);
         return counts.total && work.status !== "Canceled" ? <details>
-          <summary className="cursor-pointer">{counts.completed}/{counts.lessons} {text("thuật toán", "algorithms")} · {counts.passed}/{counts.total} {text("chặng", "stages")}</summary>
-          {practiceItems(work, row.result).map(({ lessonId, score, stages }) => <p key={lessonId} className="mt-1 text-xs">
-            <strong>{lessonName(lessonId)} · {scoreLabel(score, locale)}</strong>{" · "}
-            {stages.map(level => `#${level.stage} (${scoreLabel(level.score, locale)})`).join(" · ")}
-          </p>)}
+          <summary className="cursor-pointer"><PracticeProgress completed={counts.completed} assigned={counts.lessons} /></summary>
+          {practiceItems(work, row.result).map(item => <div key={item.lessonId} className="mt-2 flex flex-wrap justify-between gap-2 text-xs">
+            <span>{lessonName(item.lessonId)}</span>
+            <PracticeScore item={item} makeup={Boolean(work.parentId)} />
+          </div>)}
         </details> : "—";
       } }] : []),
-      { key: "reason", title: text("Lý do", "Reason"), render: row => <>
+      { key: "reason", title: text("Lý do", "Reason"), className: "whitespace-pre-line", render: row => <>
         {work.status !== "Canceled" && row.result?.verifyingMakeupId
           ? <InstructorLink className="underline" to={workPath(classroom.id, row.result.verifyingMakeupId, "incident")}>
             {gradeExplanation(row.result, false, text)}

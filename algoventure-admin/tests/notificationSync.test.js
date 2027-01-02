@@ -34,6 +34,7 @@ async function portal(t, role = "instructor") {
     removeAttribute(key) { delete this[key]; }
     showModal() { this.open = true; }
     close() { this.open = false; }
+    focus() { document.activeElement = this; }
     get props() { return this[Object.keys(this).find(key => key.startsWith("__reactProps"))]; }
   }
   document.createElement = name => new Element(name);
@@ -59,7 +60,8 @@ async function portal(t, role = "instructor") {
   });
   const render = element => act(async () => root.render(h(ToastContext.Provider, { value: () => {} },
     h(AuthSessionContext.Provider, { value: { user: { role, id: "teacher" } } }, element))));
-  const button = label => host.all.find(row => row.tagName === "BUTTON" && row.textContent.includes(label));
+  const button = label => host.all.find(row => row.tagName === "BUTTON" &&
+    (row["aria-label"] === label || row.textContent.includes(label)));
   return { load, render, host, timers, button, window };
 }
 
@@ -290,6 +292,135 @@ test("late delivery and a replacement changing during a report poll use a single
   assert.doesNotMatch(host.textContent, /Chưa hoàn thành/);
 });
 
+test("student progress loads one row per set, fetches algorithms on demand and refreshes a new stage result", async t => {
+  const { load, render, host, timers, button } = await portal(t);
+  const { default: Progress, StudentAssignmentPage } = await load("features/instructor/reports/StudentProgressDetailPage.jsx");
+  const { ClassroomContext } = await load("features/instructor/workspace/useClassrooms.js");
+  const student = { enrollmentId: "e", userId: "u", name: "Minh", email: "minh@example.test" };
+  const work = { id: "a", title: "Search", kind: "practice", status: "Active", stages: { binary: [1], linked: [1, 2, 3] } };
+  const reads = [];
+  let completed = false;
+  t.mock.method(globalThis, "fetch", url => {
+    reads.push(url);
+    const score = completed ? 85 : null;
+    const reason = completed ? "COMPLETED" : null;
+    const assignment = { ...work, completed, reason, officialScore: score, completedItems: completed ? 2 : 1,
+      assignedItems: 2, passedStages: completed ? 4 : 2, totalStages: 4 };
+    if (url.endsWith("/gradebook")) return Response.json({ classId: "c", works: [work], students: [
+      { ...student, results: [{ id: work.id, completed, score, reason, passed: completed ? work.stages : { binary: [1], linked: [1] },
+        best: { binary: { 1: 90 }, linked: completed ? { 1: 80, 2: 70, 3: 90 } : { 1: 80 } } }] },
+    ] });
+    if (url.endsWith("/progress")) return Response.json({ student, assignments: [assignment], quizzes: [] });
+    if (url.endsWith("/lessons/linked/attempts?page=0")) return Response.json({
+      context: { student, assignmentTitle: work.title }, completedAt: "2027-01-03T00:01:00Z",
+      attempts: { page: 0, pages: 1, total: 2, items: [
+        { id: "1", receivedAt: "2027-01-02T09:01:00Z", status: "completed", supplementary: true },
+        { id: "2", receivedAt: "2027-01-02T08:58:00Z", status: "timed_out", supplementary: false },
+      ] },
+    });
+    assert.equal(url, "/api/instructor/classes/c/students/e/assignments/a");
+    return Response.json({ student, assignment, items: [{ lessonId: "linked", hasAttemptHistory: true }] });
+  });
+  const path = "/instructor/classes/:classId/students/:enrollmentId";
+  const classroom = { classData: () => ({ students: [student] }), lessonName: id => id };
+  await render(h(MemoryRouter, { initialEntries: ["/instructor/classes/c/students/e?from=progress"] },
+    h(ClassroomContext.Provider, { value: classroom }, h(Routes, null,
+      h(Route, { path, element: h(Progress) }),
+      h(Route, { path: path + "/assignments/:assignmentId", element: h(StudentAssignmentPage) })))));
+  assert.equal(reads.length, 2);
+  assert.match(host.textContent, /Search.*Chưa hoàn thành.*—/);
+  assert.doesNotMatch(host.textContent, /linked|binary/);
+  const open = host.all.find(node => node["aria-label"] === "Xem chi tiết bộ thử thách, Search");
+  await act(async () => open.props.onClick({ button: 0, preventDefault() {} }));
+  assert.equal(reads.length, 4);
+  const progress = () => host.all.find(node => node.tagName === "PROGRESS").props;
+  assert.deepEqual([progress().value, progress().max], [1, 2]);
+  assert.match(host.textContent.replace(/\s+/g, " "), /binary.*linked.*1 \/ 3.*Chặng 2 —/);
+  completed = true;
+  await act(async () => { await Promise.all([...timers].map(run => run())); });
+  assert.equal(reads.length, 6);
+  assert.deepEqual([progress().value, progress().max], [2, 2]);
+  assert.match(host.textContent.replace(/\s+/g, " "), /85 \/ 100.*linked.*3 \/ 3.*Chặng 2 70/);
+  assert.doesNotMatch(host.textContent, /Chưa hoàn thành/);
+  assert.ok(button("Chưa có lượt làm, binary").props.disabled);
+  await act(async () => button("Xem lịch sử lượt làm, linked").props.onClick());
+  assert.equal(reads[6], "/api/instructor/classes/c/students/e/assignments/a/lessons/linked/attempts?page=0");
+  const dialog = host.all.find(node => node.tagName === "DIALOG");
+  assert.ok(dialog.open);
+  assert.equal(dialog.all.filter(node => node.tagName === "TH").length, 3);
+  assert.match(dialog.textContent, /Lịch sử làm bài – linked.*02\/01\/2027 16:01.*Đã kết thúc.*Luyện tập bổ sung.*Hết giờ.*Bài được giao/);
+  assert.doesNotMatch(dialog.textContent, /Minh|Search|03\/01\/2027|Điểm bộ|Tiến độ|Trang 1|·/);
+  await act(async () => {
+    button("Đóng").props.onClick();
+    dialog.props.onClose({ currentTarget: dialog });
+  });
+  assert.ok(!host.all.includes(dialog));
+  assert.equal(progress().value, 2);
+});
+
+test("quiz history keeps the page while reviewing answers and retrying a failed receipt in one dialog", async t => {
+  const { load, render, host, button } = await portal(t);
+  const { default: Progress } = await load("features/instructor/reports/StudentProgressDetailPage.jsx");
+  const { ClassroomContext } = await load("features/instructor/workspace/useClassrooms.js");
+  const student = { enrollmentId: "e", userId: "u", name: "Minh", email: "minh@example.test" };
+  const quiz = { id: "q", title: "Binary Search", kind: "quiz", completed: true, officialScore: 90,
+    statistics: { submissions: 11 } };
+  const attempt = { id: "last", submittedAt: "2027-01-02T09:01:00Z", score: 70, durationSeconds: 155 };
+  const reads = [];
+  let failed = true;
+  t.mock.method(globalThis, "fetch", url => {
+    if (url.endsWith("/progress")) return Response.json({ student, assignments: [], quizzes: [quiz] });
+    if (url.endsWith("/gradebook")) return Response.json({ classId: "c", works: [quiz],
+      students: [{ ...student, results: [{ id: quiz.id, completed: true, score: 90 }] }] });
+    reads.push(url);
+    if (url.endsWith("/attempts/last")) {
+      if (failed) return Response.json({ message: "Không tải được lượt nộp" }, { status: 503 });
+      return Response.json({ attempt, answers: [
+        { prompt: "Question 1", outcome: "CORRECT", selectedOptions: ["A", "B"] },
+        { prompt: "Question 2", outcome: "BLANK" },
+      ] });
+    }
+    const page = Number(new URL(url, "http://localhost").searchParams.get("page"));
+    const items = page ? [attempt] : Array.from({ length: 10 }, (_, id) => ({ ...attempt, id: String(id), score: 90 }));
+    return Response.json({ student, quiz, attempts: { items, page, pages: 2, total: 11 } });
+  });
+  const classroom = { classData: () => ({ students: [student] }) };
+  await render(h(MemoryRouter, { initialEntries: ["/classes/c/students/e?tab=quizzes&filter=submitted"] },
+    h(ClassroomContext.Provider, { value: classroom }, h(Routes, null,
+      h(Route, { path: "/classes/:classId/students/:enrollmentId", element: h(Progress) })))));
+  assert.deepEqual(reads, []);
+  assert.equal(button("Xem lịch sử nộp bài, Binary Search").props["aria-haspopup"], "dialog");
+  await act(async () => button("Binary Search").props.onClick());
+  const dialog = host.all.find(node => node.tagName === "DIALOG");
+  assert.ok(dialog.open);
+  assert.equal(dialog.all.filter(node => node.tagName === "TH").length, 4);
+  assert.doesNotMatch(dialog.textContent, /Minh|@|Cách nộp|Điểm chính thức|Hạn \(|·/);
+  await act(async () => button("Sau").props.onClick());
+  const path = "/api/instructor/classes/c/students/e/quizzes/q";
+  assert.deepEqual(reads, [path + "?page=0", path + "?page=1"]);
+  assert.match(dialog.textContent, /02\/01\/2027 16:01.*70 \/ 100.*02:35/);
+  const eye = "Xem câu trả lời, 02/01/2027 16:01";
+  await act(async () => button(eye).props.onClick());
+  assert.equal(reads[2], path + "/attempts/last");
+  assert.match(dialog.textContent, /Không tải được lượt nộp/);
+  assert.ok(button("Quay lại lịch sử"));
+  failed = false;
+  await act(async () => button("Thử lại").props.onClick());
+  assert.match(dialog.textContent, /Question 1.*A, B.*Question 2/);
+  assert.ok(!dialog.all.some(node => node.tagName === "TABLE" || node.tagName === "FOOTER"));
+  const checkbox = () => dialog.all.find(node => node.tagName === "INPUT");
+  await act(async () => checkbox().props.onChange({ target: { checked: true } }));
+  assert.doesNotMatch(dialog.textContent, /Question 1/);
+  assert.match(dialog.textContent, /Question 2/);
+  await act(async () => button("Quay lại lịch sử").props.onClick());
+  assert.equal(reads.at(-1), path + "?page=1");
+  assert.equal(document.activeElement, button(eye));
+  assert.deepEqual(host.all.filter(node => node.tagName === "DIALOG"), [dialog]);
+  await act(async () => button(eye).props.onClick());
+  assert.equal(checkbox().props.checked, false);
+  assert.match(dialog.textContent, /Question 1/);
+});
+
 test("the personal report retries overlapping quiz changes, polls and hides a persistently mixed grade", async t => {
   const { load, render, host, timers, button } = await portal(t);
   const { default: Progress } = await load("features/instructor/reports/StudentProgressDetailPage.jsx");
@@ -385,7 +516,7 @@ test("opening a receipt after cancellation or while cancellation is in flight up
   await render(h(MemoryRouter, { initialEntries: [path] }, h(ClassroomContext.Provider, { value: { classData: () => ({}) } },
     h(Routes, null, h(Route, { path: "/instructor/classes/:classId/students/:enrollmentId/quizzes/:quizId", element: h(History) })))));
   const open = () => act(async () => {
-    const link = host.all.find(node => node.tagName === "A" && node.textContent.includes("Xem câu trả lời"));
+    const link = host.all.find(node => node.tagName === "A" && node["aria-label"]?.startsWith("Xem câu trả lời"));
     link.props.onClick({ button: 0, preventDefault() {} });
   });
   assert.equal(host.textContent.match(/66,67 \/ 100/g)?.length, 2);

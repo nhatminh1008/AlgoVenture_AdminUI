@@ -61,6 +61,7 @@
 }
 
 .progress-student-link {
+  text-align: start;
   color: var(--portal-purple-strong);
   font-weight: 700;
   text-decoration: underline;
@@ -90,10 +91,154 @@
   box-shadow: inset 3px 0 var(--portal-purple-strong);
 }
 
-@media (max-width: 760px) {
-  .progress-detail .record-table-actions:empty {
-    display: none;
+.progress-delivery-code {
+  color: var(--portal-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.progress-review {
+  background: var(--portal-violet-bg);
+  color: var(--portal-violet-ink);
+  white-space: pre-line;
+}
+
+.progress-set-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 18px 28px;
+}
+
+.progress-set-summary > div { min-width: 0; }
+.progress-set-summary dt {
+  color: var(--portal-muted);
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.progress-set-summary progress { margin-top: 6px; }
+
+.progress-stage-scores {
+  display: grid;
+  width: fit-content;
+  max-width: 100%;
+  gap: 4px;
+  margin-top: 5px;
+  color: var(--portal-muted);
+  font-size: 12px;
+}
+.progress-stage-scores li {
+  display: grid;
+  grid-template-columns: 14px 1fr auto;
+  align-items: center;
+  gap: 6px;
+}
+.progress-stage-scores svg { justify-self: center; }
+.progress-stage-scores .lucide-check { color: var(--portal-success-ink); }
+
+.progress-action { display: inline-flex; vertical-align: middle; }
+.progress-icon > svg { width: 18px; height: 18px; }
+.progress-icon[aria-current] { background: var(--portal-info-bg); border-color: currentColor; }
+
+html:has(.progress-history-dialog[open]) { overflow: hidden; }
+.admin-details-dialog.progress-history-dialog {
+  width: min(680px, calc(100% - 24px));
+  max-height: 80dvh;
+}
+.progress-history-dialog .admin-details-dialog-header {
+  gap: 12px;
+  padding: 10px 16px;
+}
+.progress-history-dialog .admin-details-dialog-header h2 {
+  flex: 1;
+  max-height: min(3lh, 24dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.progress-history-dialog .admin-details-dialog-body,
+.progress-history-dialog .admin-details-dialog-footer { padding: 0; }
+.progress-history-dialog .admin-details-dialog-body .panel {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.progress-history-dialog .pagination-controls { justify-content: center; }
+
+.progress-action, .progress-icon[data-tip] { position: relative; }
+.progress-action::after, .progress-icon[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
+  width: max-content;
+  max-width: min(200px, 55vw);
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--portal-ink);
+  color: var(--portal-surface);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: normal;
+  pointer-events: none;
+  display: none;
+}
+.progress-back .progress-icon::after { right: auto; left: calc(100% + 8px); }
+.progress-action:has(:focus-visible)::after,
+.progress-back:focus-visible .progress-icon::after,
+.progress-icon[data-tip]:focus-visible::after { display: block; }
+@media (hover: hover) {
+  .progress-action:hover::after, .progress-icon[data-tip]:hover::after { display: block; }
+}
+
+@media (min-width: 761px) {
+  .record-table:has(.progress-action-cell) th:last-child,
+  .record-table .progress-action-cell {
+    text-align: center;
+    width: 1%;
+    padding-inline: 16px;
   }
+  .record-table:has(.progress-action-cell) th:not(:last-child) { white-space: normal; }
+  .record-table:has(.progress-action-cell) td { overflow-wrap: anywhere; }
+  .progress-detail .record-table td { padding-block: 14px; }
+  .progress-history-dialog .record-table :is(th, td) { padding: 10px 16px; }
+  .progress-history-dialog .record-table-scroll { overflow: visible; }
+  .progress-history-dialog .record-table th { position: sticky; top: 0; z-index: 2; }
+}
+
+@media (max-width: 760px) {
+  .progress-set-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+  .progress-set-summary .instructor-progress { min-width: 0; }
+  .progress-set-summary .record-badge,
+  .progress-set-summary .instructor-badge { white-space: normal; }
+  .progress-set-summary > div:only-child { grid-column: 1 / -1; }
+  .record-table tr:has(.progress-action-cell) { position: relative; }
+  .record-table tr:has(.progress-action-cell) .record-table-primary {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 44px;
+    padding-right: 54px;
+  }
+  .record-table tr:has(.progress-action-cell) .record-table-primary > :is(a, button) { align-self: start; max-width: 100%; }
+  .progress-history-dialog .pagination-controls { gap: 8px; padding: 8px; }
+  .progress-history-dialog .pagination-controls button { padding-inline: 10px; }
+  .record-table tbody .progress-action-cell {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    padding: 0;
+    border: 0;
+  }
+  .progress-icon { min-width: 44px; min-height: 44px; }
 }
 
 @media (max-width: 640px) {

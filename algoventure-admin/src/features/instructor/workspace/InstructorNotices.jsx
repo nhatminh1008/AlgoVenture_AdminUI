@@ -5,12 +5,11 @@ import { useActionToast } from "../../../shared/components/useActionToast";
 import { useApiData } from "../../../shared/hooks/useApiData";
 import { listNotices, readNotice } from "./assessmentService";
 import { watchVisibleData } from "../../../shared/hooks/watchVisibleData";
-import { useReportTime } from "../reports/reportTime";
+import { reportTime } from "../reports/reportTime";
 
 export default function InstructorNotices() {
   const text = useText();
   const toast = useActionToast();
-  const reportTime = useReportTime();
   const { data, setData, refresh, error, loading } = useApiData(listNotices, []);
   const [busy, setBusy] = useState("");
   const paused = loading || Boolean(busy);

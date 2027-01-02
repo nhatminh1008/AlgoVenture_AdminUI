@@ -12,7 +12,7 @@ import { buildClassIndex } from "../workspace/classIndex";
 import { usePagination } from "../../../shared/hooks/usePagination";
 import ClassroomFilter from "../classrooms/ClassroomFilter";
 import { useClassroomScope } from "../classrooms/useClassroomScope";
-import InstructorBackLink from "../workspace/InstructorBackLink";
+import { ProgressAction, ProgressBackLink } from "./StudentProgressLinks";
 import InstructorLink from "../workspace/InstructorLink";
 import { PageHeader } from "../workspace/PageHeader";
 import { filterStudents } from "./filterStudents";
@@ -20,7 +20,7 @@ import { CreditedMakeup, DueDate, PracticeProgress, QuizScore, RecordStatus, Ref
 import { getAssignmentResults, getQuizResults, loadProgressWithGrades, studentDetailsPath } from "./progressService";
 import PracticeStatistics from "./AttemptStatistics";
 import { workOptions } from "./workOptions";
-import { useReportDate, useReportDeadline, useReportTime } from "./reportTime";
+import { reportDate, reportTime, useReportDeadline } from "./reportTime";
 
 const kinds = [
   ["assignments", "Bộ thử thách", "Challenge sets"],
@@ -62,7 +62,7 @@ function ProgressView({ snapshot }) {
   const pagination = usePagination(rows, scope.selected, controls);
   const tableSearch = params.toString();
   return <div className="mx-auto max-w-6xl">
-    <InstructorBackLink />
+    <ProgressBackLink className="mb-4" />
     <PageHeader title={text("Tiến độ học tập")}>
       {scope.classroom && <InstructorLink className="btn-secondary" to={workPath(scope.classroom.id, selected?.id)}>
         {text("Bảng điểm hiện tại", "Current grades")}
@@ -105,7 +105,6 @@ function ProgressView({ snapshot }) {
 
 const WorkChoices = memo(function WorkChoices({ works, kind, classNames }) {
   const text = useText();
-  const reportDate = useReportDate();
   const allWorkLabel = kind === "assignments"
     ? text("Tất cả bộ thử thách", "All challenge sets")
     : text("Tất cả quiz", "All quizzes");
@@ -114,10 +113,10 @@ const WorkChoices = memo(function WorkChoices({ works, kind, classNames }) {
     {workOptions(works, classNames).map(({ work, classroom, occurrence, deliveryId }) => (
       <option key={work.id} value={work.id}>
         {[work.title, work.parentId && text(`Bù cho bài #${work.parentId.slice(-8)}`, `Makeup for #${work.parentId.slice(-8)}`),
-        classroom, work.due ? reportDate(work.due) : text("Chưa đặt hạn"),
-        work.dueTime && work.dueTime.slice(0, 5) + " (UTC+7)",
+        classroom, work.due ? [reportDate(work.due), work.dueTime && work.dueTime.slice(0, 5) + " (UTC+7)"].filter(Boolean).join(" ")
+          : text("Chưa đặt hạn"),
         occurrence && text(`Lần giao ${occurrence}`, `Delivery ${occurrence}`),
-        deliveryId && text(`Mã giao ${deliveryId}`, `Delivery ID ${deliveryId}`)].filter(Boolean).join(" · ")}
+        deliveryId && text(`Mã giao ${deliveryId}`, `Delivery ID ${deliveryId}`)].filter(Boolean).join(", ")}
       </option>
     ))}
   </>;
@@ -152,7 +151,6 @@ function WorkRows({ work, roster, kind, page, setPage, query, tableSearch, class
 function ProgressTable({ rows, kind, workId, pagination, tableSearch, classNames }) {
   const text = useText();
   const locale = useLocale();
-  const reportTime = useReportTime();
   const reportDeadline = useReportDeadline();
 
   const columns = [
@@ -160,7 +158,7 @@ function ProgressTable({ rows, kind, workId, pagination, tableSearch, classNames
       key: "student", title: text("Sinh viên"), layout: "primary",
       render: (student) => <div>
         <InstructorLink className="progress-student-link"
-          aria-label={[student.name, student.email, classNames.get(student.classId)].filter(Boolean).join(" · ")}
+          aria-label={[student.name, student.email, classNames.get(student.classId)].filter(Boolean).join(", ")}
           to={studentDetailsPath(student, kind, workId, tableSearch)}>{student.name}</InstructorLink>
         <p className="instructor-student-email">{student.email}</p>
       </div>,
@@ -171,7 +169,8 @@ function ProgressTable({ rows, kind, workId, pagination, tableSearch, classNames
   if (workId && kind === "assignments") columns.push(
     { key: "status", title: text("Trạng thái"), render: ({ assignment }) => <RecordStatus record={assignment} compact /> },
     { key: "score", title: text("Điểm", "Score"), render: ({ assignment }) => <QuizScore record={assignment} /> },
-    { key: "items", title: text("Mục đã hoàn thành"), render: ({ assignment }) => <PracticeProgress record={assignment} /> },
+    { key: "items", title: text("Tiến độ", "Progress"), render: ({ assignment }) =>
+      <PracticeProgress completed={assignment.completedItems} assigned={assignment.assignedItems} /> },
     { key: "submitted", title: text("Hoàn thành (UTC+7)"), render: ({ assignment }) =>
       <>{reportTime(assignment.submittedAt)}{!assignment.canceled && <CreditedMakeup result={assignment.official} practice />}</> },
     { key: "due", title: text("Hạn (UTC+7)"), render: ({ assignment }) => <DueDate record={assignment} /> },
@@ -187,9 +186,8 @@ function ProgressTable({ rows, kind, workId, pagination, tableSearch, classNames
   );
   else {
     if (kind === "assignments") columns.push({
-      key: "practice", title: text("Mục hoàn thành", "Items completed"),
-      render: (student) => student.assignedLessons
-        ? <span className="tabular-nums">{student.completedLessons} / {student.assignedLessons}</span> : "—",
+      key: "practice", title: text("Tiến độ", "Progress"),
+      render: student => <PracticeProgress completed={student.completedLessons} assigned={student.assignedLessons} />,
     });
     if (kind === "quizzes") columns.push({
       key: "average", title: text("Điểm quiz trung bình", "Quiz average"), render: student => scoreLabel(student.score, locale),
@@ -219,12 +217,11 @@ function ProgressTable({ rows, kind, workId, pagination, tableSearch, classNames
     });
   }
 
-  const detailsLabel = text("Chi tiết", "Details");
   columns.push({
-    key: "details", title: "", layout: "actions",
-    render: (student) => <InstructorLink className="btn-row-action"
-      to={studentDetailsPath(student, kind, workId, tableSearch, true)}
-      aria-label={`${detailsLabel} · ${student.name}`}>{detailsLabel}</InstructorLink>,
+    key: "details", title: text("Xem", "View"), layout: "actions", className: "progress-action-cell",
+    render: (student) => <ProgressAction label={text("Xem tiến độ sinh viên", "View student progress")}
+      context={[student.name, student.email, classNames.get(student.classId)].filter(Boolean).join(", ")}
+      to={studentDetailsPath(student, kind, workId, tableSearch, true)} />,
   });
 
   return <>

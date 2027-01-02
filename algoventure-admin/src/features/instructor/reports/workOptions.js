@@ -1,3 +1,24 @@
+function deliveryCodes(ids) {
+  const unique = new Set(ids.map(id => id.slice(0, 8))).size === ids.length;
+  return ids.map(id => [id, unique ? id.slice(0, 8) : id]);
+}
+
+// The compact student table has no deadline column. Disambiguate repeated titles
+// across the full report, including deliveries on different pages or dates.
+export function duplicateDeliveryCodes(assignments) {
+  const titles = new Map();
+  const codes = new Map();
+  for (const { id, title } of assignments) {
+    if (!titles.has(title)) titles.set(title, []);
+    titles.get(title).push(id);
+  }
+  for (const ids of titles.values()) {
+    if (ids.length < 2) continue;
+    for (const [id, code] of deliveryCodes(ids)) codes.set(id, code);
+  }
+  return codes;
+}
+
 export function workOptions(works, classNames) {
   const groups = new Map();
   const options = works.map((work) => {
@@ -16,10 +37,8 @@ export function workOptions(works, classNames) {
         .forEach((option, index) => { option.occurrence = index + 1; });
     } else {
       // Missing or identical timestamps cannot establish a delivery order.
-      const prefixes = new Set(group.map(({ work }) => work.id.slice(0, 8)));
-      for (const option of group) {
-        option.deliveryId = prefixes.size === group.length ? option.work.id.slice(0, 8) : option.work.id;
-      }
+      const codes = new Map(deliveryCodes(group.map(({ work }) => work.id)));
+      for (const option of group) option.deliveryId = codes.get(option.work.id);
     }
   }
   return options;

@@ -41,9 +41,9 @@ test("algorithm means use scoped official stages, never a raw latest score or a 
 
 test("automatic zero shows both the submission method and cause, with a single incident notice", () => {
   const auto = { reason: "DEVICE_CHANGED", quizOutcome: "BLANK_PAPER" };
-  assert.equal(gradeExplanation(auto), "Tự nộp do đổi thiết bị · Nộp trắng");
-  assert.equal(gradeExplanation({ ...auto, quizOutcome: "NO_CORRECT_ANSWER" }), "Tự nộp do đổi thiết bị · Không có câu nào đúng đủ");
-  assert.equal(gradeExplanation({ ...auto, reason: "BLANK_PAPER" }), "Nộp chủ động · Nộp trắng");
+  assert.equal(gradeExplanation(auto), "Tự nộp do đổi thiết bị\nNộp trắng");
+  assert.equal(gradeExplanation({ ...auto, quizOutcome: "NO_CORRECT_ANSWER" }), "Tự nộp do đổi thiết bị\nKhông có câu nào đúng đủ");
+  assert.equal(gradeExplanation({ ...auto, reason: "BLANK_PAPER" }), "Nộp chủ động\nNộp trắng");
   assert.equal(gradeExplanation({ reason: "VERIFYING", incidentStatus: "CONFIRMED" }), "Đã xác nhận lỗi hệ thống, chưa khôi phục được");
   assert.equal(gradeExplanation({ reason: "MAKEUP_PENDING", incidentStatus: "RESOLVED", missingScore: true }),
     "Đã bố trí làm bù, chưa có điểm");
@@ -249,22 +249,95 @@ test("rendered reports reconcile rejoined learners, scoped makeups, concurrent u
   const { PracticeStatisticsTable } = await load("reports/AttemptStatistics.jsx");
   const { default: Gradebook } = await load("reports/Gradebook.jsx");
   const context = { classData: () => ({ students:roster, assignments:[root,child], quizzes:[] }), lessonName: id => id };
-  function render(component, data, props = {}, search = "") {
+  function markup(component, data, props = {}, search = "") {
     request.data = data;
-    const output = renderToStaticMarkup(h(ClassroomContext.Provider, { value:context },
+    return renderToStaticMarkup(h(ClassroomContext.Provider, { value:context },
       h(MemoryRouter, { initialEntries: ["/c/new/game" + search] },
         h(Routes, null, h(Route, { path:"/:classId/:enrollmentId/:assignmentId", element:h(component,props) })))));
-    return output.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+  }
+  function render(...args) {
+    return markup(...args).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
   }
   const page = (work, result) => ({
     student, assignment:work, items:details, className: "Class",
-    book: { ...book, students: [{ userId: student.userId, results: [result] }] },
+    book: { ...book, works: [work, ...book.works.filter(entry => entry.id !== work.id)],
+      students: [{ userId: student.userId, results: [result] }] },
+  });
+
+  await t.test("a set appears once with its official score and its detail page offers history in a dialog", () => {
+    const setReport = { student, assignments: [root], quizzes: [], assignmentItems: { game: details },
+      book: page(root, { ...rootGrade, score: 93.941667, reason: "COMPLETED" }).book };
+    const compact = markup(StudentReport, setReport);
+    assert.equal(compact.match(/<tr role="row"/g).length, 2); // Header plus one delivery, despite two algorithms.
+    assert.match(compact, /href="\/instructor\/classes\/c\/students\/new\/assignments\/game"/);
+    assert.match(compact, /aria-label="Xem chi tiết bộ thử thách, Sorting"/);
+    assert.match(compact, /93,94 \/ 100/);
+    assert.doesNotMatch(compact, /bubble|selection|Chặng 1|Lần làm gần nhất|>Hoàn thành</);
+    assert.match(compact, /Đã hoàn thành/);
+    const itemDetails = markup(StudentAssignmentPage, {
+      ...page(root, rootGrade), items: [{ ...details[0], hasAttemptHistory: true }, details[1]],
+    });
+    assert.match(itemDetails, /aria-label="Xem lịch sử lượt làm, bubble"/);
+    assert.match(itemDetails, /<button [^>]*aria-haspopup="dialog"[^>]*>bubble<\/button>/);
+    assert.match(itemDetails, /<button [^>]*aria-haspopup="dialog"[^>]*aria-label="Xem lịch sử lượt làm, bubble"/);
+    assert.doesNotMatch(itemDetails, /\/attempts|<dialog/);
+    assert.match(itemDetails, /disabled="" aria-label="Chưa có lượt làm, selection"/);
+    const scores = itemDetails.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+    assert.match(scores, /Chặng 1 80 Đã qua/);
+    assert.match(scores, /Chặng 3 100 Đã qua/);
+    assert.doesNotMatch(itemDetails, /·/);
+  });
+
+  await t.test("progress counts algorithms, including when four of six stages complete only three algorithms", () => {
+    const stages = { binary: [1], linear: [1], bst: [1], linked: [1, 2, 3] };
+    const work = { ...root, stages, status: "Active", title: "Search" };
+    const result = { ...rootGrade, completed: false, score: null, passed: { ...stages, linked: [1] },
+      best: { binary: { 1: 94.3 }, linear: { 1: 93 }, bst: { 1: 94.6 }, linked: { 1: 0 } } };
+    const html = markup(StudentAssignmentPage, {
+      ...page(work, result), items: [{ lessonId: "binary", latestAttemptAt: "2027-01-02T08:44:00Z" }],
+    });
+    const summary = html.match(/<dl class="progress-set-summary">.*?<\/dl>/)[0];
+    assert.match(summary, /3\/4 thuật toán/);
+    assert.match(summary, /<progress [^>]*value="3" max="4"/);
+    assert.doesNotMatch(summary, /chặng|4\/6|·/i);
+    assert.equal(html.match(/94,3/g).length, 1);
+    assert.equal(html.match(/Chặng 1/g).length, 1);
+    const rows = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+    assert.match(rows, /Lớp Class/);
+    assert.match(rows, /02\/01\/2027 15:44/);
+    assert.match(rows, /linked.*1\/3 chặng.*Chặng 1 0 Đã qua.*Chặng 2 — Chưa qua.*Chặng 3 — Chưa qua/);
+    assert.doesNotMatch(markup(StudentAssignmentPage, page({ ...work, stages: {} }, { ...result, passed: {} })), /<progress /);
+  });
+
+  await t.test("report timestamps keep the classroom date, including midnight and missing input", async () => {
+    const { reportTime, reportDate } = await load("reports/reportTime.js");
+    assert.equal(reportTime("2027-01-01T16:59:59Z"), "01/01/2027 23:59");
+    assert.equal(reportTime("2027-01-01T17:00:00Z"), "02/01/2027 00:00");
+    assert.equal(reportTime("2027-12-31T17:04:00Z"), "01/01/2028 00:04");
+    assert.equal(reportDate("2027-01-02"), "02/01/2027");
+    for (const value of [null, undefined, "", "invalid"]) assert.equal(reportTime(value), "—");
+  });
+
+  await t.test("repeated titles stay distinct across pages and the selected delivery is pinned", () => {
+    // Repeated names must remain distinct even across pages and without embedded lesson details.
+    const sets = Array.from({length: 11}, (_, i) => ({ ...root, id: "delivery-" + i }));
+    const many = { student, assignments: sets, quizzes: [], book: { ...book, works: sets,
+      students: [{ userId: student.userId, results: sets.map(({ id }) => ({ ...rootGrade, id })) }] } };
+    const firstPage = markup(StudentReport, many);
+    assert.equal(firstPage.match(/Xem chi tiết bộ thử thách, Sorting/g).length, 10);
+    assert.doesNotMatch(firstPage, /#delivery-10/);
+    const lastPage = markup(StudentReport, many, {}, "?assignmentPage=1");
+    assert.equal(lastPage.match(/Xem chi tiết bộ thử thách, Sorting/g).length, 1);
+    assert.match(lastPage, /#delivery-10/);
+    const picked = markup(StudentReport, many, {}, "?assignmentId=delivery-10");
+    assert.match(picked, /<tbody[^>]*><tr [^>]*aria-current="true".*?\/assignments\/delivery-10"/);
+    assert.doesNotMatch(picked, /#delivery-9/);
   });
 
   const limited = render(StudentAssignmentPage, page(child,childGrade));
-  assert.match(limited, /1\/1 thuật toán · 1\/1 chặng/);
-  assert.match(limited, /Chặng 3 · 100/);
-  assert.doesNotMatch(limited, /selection|Chặng 1|800/);
+  assert.match(limited, /1\/1 thuật toán/);
+  assert.match(limited, /100 Chặng 3/);
+  assert.doesNotMatch(limited, /selection|Chặng 1|800|1\/1 chặng|·/);
 
   const blocked = { ...root, timing: "DUE_SOON", reception: "OPEN", canPlay: false };
   const denied = page(blocked, { ...rootGrade, canPlay: false, completed: false, score: null });
@@ -275,7 +348,8 @@ test("rendered reports reconcile rejoined learners, scoped makeups, concurrent u
   const synced = render(StudentAssignmentPage, page(root, partial));
   assert.match(synced, /Đã hoàn thành/);
   assert.match(synced, /20 \/ 100/);
-  assert.match(synced, /0\/2 thuật toán · 1\/3 chặng/);
+  assert.match(synced, /0\/2 thuật toán/);
+  assert.doesNotMatch(synced, /1\/3 chặng/);
   const reloading = render(StudentAssignmentPage, { ...page(root, partial), student: { enrollmentId:"new" } });
   assert.match(reloading, /tải lại kết quả/);
   assert.doesNotMatch(reloading, /Chưa hoàn thành/);
@@ -324,7 +398,7 @@ test("rendered reports reconcile rejoined learners, scoped makeups, concurrent u
   const personal = render(StudentReport, { student, assignments: [], quizzes: [{ ...quiz, statistics: { submissions: 1 } }],
     book: gradedQuiz }, {}, "?tab=quizzes");
   assert.match(personal, /Tính điểm từ đợt bù #makeup/);
-  assert.match(personal, /Đợt bù kết thúc lúc \(UTC\+7\) 06\/01\/2027 · 00:00/);
+  assert.match(personal, /Đợt bù kết thúc lúc \(UTC\+7\) 06\/01\/2027 00:00/);
 
   const due = { ...quiz, status: "Active", title: "Quiz có lượt thay thế", timing: "DUE_SOON", statistics: { submissions: 1 } };
   const removed = { ...quiz, id: "removed", title: "Lịch sử hủy", status: "Canceled", statistics: { submissions: 1 } };
@@ -376,13 +450,13 @@ test("rendered reports reconcile rejoined learners, scoped makeups, concurrent u
   const withMakeup = render(StudentReport, quizDetails, {}, "?tab=quizzes");
   assert.match(withMakeup, /Quiz 1 makeup/);
   assert.match(withMakeup, /Bù cho bài #quiz/);
-  assert.doesNotMatch(withMakeup, /Bài quá hạn/);
+  assert.doesNotMatch(withMakeup, /Quiz quá hạn/);
   const unrelated = { ...overdue, id: "regular", title: "Regular quiz", parentId: null };
   quizDetails.quizzes.push(unrelated);
   quizDetails.book.works.push(unrelated);
   quizDetails.book.students[0].results.push({ id: unrelated.id, completed: false, score: 0 });
   const filtered = render(StudentReport, quizDetails, {}, "?tab=quizzes&filter=overdue");
-  assert.match(filtered, /Bài quá hạn 1/);
+  assert.match(filtered, /Quiz quá hạn 1/);
   assert.match(filtered, /Regular quiz/);
   assert.doesNotMatch(filtered, /Quiz 1 makeup/);
   const practiceDetails = { student, quizzes: [], assignments: [
@@ -390,7 +464,8 @@ test("rendered reports reconcile rejoined learners, scoped makeups, concurrent u
   ], assignmentItems: { game: [{ lessonId: "bubble", status: "TIMED_OUT" }] },
   book: { ...book, students: [{ userId: student.userId, results: [{ id: root.id, completed: false }, { id: child.id, completed: false }] }] } };
   const filteredItems = render(StudentReport, practiceDetails, {}, "?tab=assignments&filter=overdue");
-  assert.match(filteredItems, /Bài quá hạn 2/);
+  // The two missing algorithms belong to a single overdue set.
+  assert.match(filteredItems, /Bộ quá hạn 1/);
   assert.match(filteredItems, /Sorting/);
   assert.doesNotMatch(filteredItems, /Makeup/);
 
@@ -399,7 +474,7 @@ test("rendered reports reconcile rejoined learners, scoped makeups, concurrent u
   const summary = render(PracticeStatisticsTable, null, { data: { ...stats, lessons:[{ ...stats, lessonId:"bubble", stage:3 }] } });
   assert.match(summary, /Nộp do đổi thiết bị 2/);
   assert.match(summary, /Lỗi đã xác nhận 7/);
-  assert.match(summary, /bubble · Chặng 3/);
+  assert.match(summary, /bubble Chặng 3/);
   assert.match(summary, /1 phút 2,75 giây/);
   const bubble = { attempts: 1, timedAttempts: 1, totalDurationSeconds: 31, averageDurationSeconds: 31,
     timedOutAttempts: 0, deviceChanges: 0, lessonId: "bubble" };
@@ -409,6 +484,6 @@ test("rendered reports reconcile rejoined learners, scoped makeups, concurrent u
     ] } });
   assert.match(stages, /Lỗi đã xác nhận 3/);
   assert.match(stages, /không tính thời gian bảo trì/);
-  assert.match(stages, /Tổng thời gian · 1 phút 2 giây/);
-  assert.match(stages, /bubble · Chặng 1 .*31 giây Lỗi đã xác nhận 2 .*bubble · Chặng 3 .*31 giây Lỗi đã xác nhận 1/);
+  assert.match(stages, /Tổng thời gian 1 phút 2 giây/);
+  assert.match(stages, /bubble Chặng 1 .*31 giây Lỗi đã xác nhận 2 .*bubble Chặng 3 .*31 giây Lỗi đã xác nhận 1/);
 });

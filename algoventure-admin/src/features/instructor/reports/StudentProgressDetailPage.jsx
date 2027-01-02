@@ -1,7 +1,7 @@
 import { dueSoon, practiceItems, reportIndex } from "./gradeSummary";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
-import { ClipboardCheck, Layers } from "lucide-react";
+import { ClipboardCheck, History, Layers } from "lucide-react";
 import { useText } from "../../../preferences/preferencesContext";
 import Pagination from "../../../shared/components/Pagination";
 import RecordTable from "../../../shared/components/RecordTable";
@@ -9,8 +9,11 @@ import { useApiDataWithErrorToast } from "../../../shared/hooks/useApiDataWithEr
 import { usePagination } from "../../../shared/hooks/usePagination";
 import { useClassrooms } from "../workspace/useClassrooms";
 import InstructorLink from "../workspace/InstructorLink";
+import { ProgressAction } from "./StudentProgressLinks";
+import StudentHistoryDialog from "./StudentHistoryDialog";
+import { duplicateDeliveryCodes } from "./workOptions";
 import { CreditedMakeup, DueDate, PracticeOutcome, PracticeProgress, PracticeScore, QuizScore, RecordStatus, RefreshReport, ReportLoad, StudentReportCard, StudentReportHeader } from "./ProgressReporting";
-import { useReportTime } from "./reportTime";
+import { reportTime } from "./reportTime";
 import {
   getStudentAssignment, getStudentProgress, loadProgressWithGrades, practiceHistoryPath, studentAssignmentPath, studentProgressPath,
 } from "./progressService";
@@ -33,16 +36,6 @@ function matches(record, filter) {
   return true;
 }
 
-function isOverduePracticeItem(item) {
-  return !item.completedAt && item.status !== "COMPLETED";
-}
-
-async function loadPracticeDetails(path, assignments) {
-  const details = await Promise.all(assignments.map(({ id }) =>
-    getStudentAssignment(`${path}/assignments/${encodeURIComponent(id)}`)));
-  return Object.fromEntries(details.map(({ assignment, items }) => [assignment.id, items]));
-}
-
 export default function StudentProgressDetailPage() {
   const { classId, enrollmentId } = useParams();
   return <StudentProgressDetail key={`${classId}/${enrollmentId}`} classId={classId} enrollmentId={enrollmentId} />;
@@ -52,6 +45,7 @@ function StudentProgressDetail({ classId, enrollmentId }) {
   const text = useText();
   const { classData } = useClassrooms();
   const path = studentProgressPath(classId, enrollmentId);
+  const [historyQuiz, setHistoryQuiz] = useState(null);
   const quizId = useInstructorParams().params.get("quizId");
   const request = useApiDataWithErrorToast(useCallback(() =>
     loadProgressWithGrades(classId, () => getStudentProgress(path, quizId)), [path, quizId, classId]), null);
@@ -63,36 +57,27 @@ function StudentProgressDetail({ classId, enrollmentId }) {
     <ReportLoad request={request} poll>
       {(data) => <>
         <p className="-mt-3 mb-5 text-sm text-portal-muted wrap-anywhere">{data.student.email}</p>
-        <StudentReport report={data} path={path} roster={classData(classId).students} refresh={request.refresh} />
+        <StudentReport report={data} onQuizHistory={setHistoryQuiz} roster={classData(classId).students} refresh={request.refresh} />
       </>}
     </ReportLoad>
+    {historyQuiz && <StudentHistoryDialog quiz name={historyQuiz.title}
+      path={`${path}/quizzes/${encodeURIComponent(historyQuiz.id)}`} onClose={() => setHistoryQuiz(null)} />}
   </div>;
 }
 
-function StudentReport({ report: data, path, roster, refresh }) {
+function StudentReport({ report: data, onQuizHistory, roster, refresh }) {
   const report = useMemo(() => {
     const bind = reportIndex(data.book, roster);
     const linked = item => bind(data.student, item);
     return { ...data, assignments: data.assignments.map(linked), quizzes: data.quizzes.map(linked) };
   }, [data, roster]);
-  const reportTime = useReportTime();
   const text = useText();
   const controls = useInstructorParams("assignmentPage");
   const requestedFilter = controls.params.get("filter");
-  const overdueAssignments = useMemo(() =>
-    report.assignments.filter((record) => matches(record, "overdue")), [report.assignments]);
-  const needsOverdueDetails = !report.assignmentItems && overdueAssignments.length > 0;
-  const overdueDetails = useApiDataWithErrorToast(useCallback(() =>
-    needsOverdueDetails ? loadPracticeDetails(path, overdueAssignments) : null,
-  [needsOverdueDetails, overdueAssignments, path]), null);
-  const practiceDetails = report.assignmentItems ?? overdueDetails.data;
-  const overdueItems = Object.fromEntries(overdueAssignments.map(({ id, work, official }) =>
-    [id, practiceItems(work, official, practiceDetails?.[id]).filter(isOverduePracticeItem)]));
-  const overduePracticeCount = Object.values(overdueItems).reduce((count, items) => count + items.length, 0);
+  const deliveryCodes = useMemo(() => duplicateDeliveryCodes(report.assignments), [report.assignments]);
+  const overdueAssignments = report.assignments.filter((record) => matches(record, "overdue"));
   const overdueQuizzes = report.quizzes.filter((record) => matches(record, "overdue"));
-  const overdueCount = overduePracticeCount + overdueQuizzes.length;
-  const overdueDetailsPending = needsOverdueDetails && !practiceDetails;
-  const defaultTab = requestedFilter === "overdue" && !overdueDetailsPending && !overduePracticeCount && overdueQuizzes.length > 0
+  const defaultTab = requestedFilter === "overdue" && !overdueAssignments.length && overdueQuizzes.length > 0
     ? "quizzes" : "assignments";
   const requestedTab = controls.params.get("tab");
   const tab = ["assignments", "quizzes"].includes(requestedTab) ? requestedTab : defaultTab;
@@ -108,7 +93,7 @@ function StudentReport({ report: data, path, roster, refresh }) {
     return rows;
   };
   const matchingAssignments = filter === "overdue"
-    ? overdueAssignments.filter(({ id }) => overdueItems[id].length > 0)
+    ? overdueAssignments
     : report.assignments.filter((record) => matches(record, filter));
   const matchingQuizzes = filter === "overdue" ? overdueQuizzes : report.quizzes.filter((record) => matches(record, filter));
   const assignmentPage = usePagination(prioritize(matchingAssignments, assignmentId), filter, controls);
@@ -117,9 +102,9 @@ function StudentReport({ report: data, path, roster, refresh }) {
     {
       key: "title", title: text("Bài trắc nghiệm", "Quiz"), layout: "primary",
       render: (record) => record.statistics.submissions > 0 ? (
-        <InstructorLink className="instructor-touch-link font-semibold underline underline-offset-2"
-          to={`${path}/quizzes/${encodeURIComponent(record.id)}`}
-          aria-label={`${text("Xem lượt nộp")} · ${record.title}`}>{record.title}</InstructorLink>
+        <button type="button" className="progress-student-link instructor-touch-link" aria-haspopup="dialog"
+          onClick={() => onQuizHistory(record)}
+          aria-label={`${text("Xem lượt nộp")}, ${record.title}`}>{record.title}</button>
       ) : <strong>{record.title}</strong>,
     },
     { key: "status", title: text("Trạng thái"), render: (record) => <RecordStatus record={record} quiz compact /> },
@@ -128,13 +113,13 @@ function StudentReport({ report: data, path, roster, refresh }) {
     { key: "due", title: text("Hạn (UTC+7)"), render: (record) => <DueDate record={record} /> },
     { key: "submitted", title: text("Lượt tính điểm (UTC+7)", "Graded submission (UTC+7)"), render: record =>
       <>{reportTime(record.submittedAt)}{!record.canceled && <CreditedMakeup result={record.official} />}</> },
+    { key: "history", title: text("Lịch sử", "History"), layout: "actions", className: "progress-action-cell",
+      render: record => <ProgressAction icon={History} context={record.title}
+        disabled={!record.statistics.submissions} aria-haspopup="dialog" onClick={() => onQuizHistory(record)}
+        label={record.statistics.submissions ? text("Xem lịch sử nộp bài", "View submission history")
+          : text("Chưa có lượt nộp", "No submissions yet")} /> },
   ];
   const pagination = showQuiz ? quizPage : assignmentPage;
-  const overdueTab = (showQuiz ? overdueQuizzes.length : overduePracticeCount) > 0 ? tab
-    : overduePracticeCount > 0 ? "assignments" : "quizzes";
-  const renderAssignments = () => <AssignmentPracticeTable assignments={assignmentPage.items}
-    assignmentItems={filter === "overdue" ? overdueItems : report.assignmentItems}
-    path={path} filter={filter} assignmentId={assignmentId} />;
   if ([...report.assignments, ...report.quizzes].some(item => item.needsRefresh)) return <RefreshReport refresh={refresh} />;
   return <>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -161,12 +146,17 @@ function StudentReport({ report: data, path, roster, refresh }) {
           <option value="overdue">{text("Quá hạn")}</option>
           <option value="canceled">{text("Đã hủy", "Canceled")}</option>
         </select>
-        {!overdueDetailsPending && overdueCount > 0 && <button className="btn-secondary" type="button" aria-pressed={filter === "overdue"}
-          onClick={() => controls.update({
-            filter: filter === "overdue" ? "" : "overdue", tab: filter === "overdue" ? tab : overdueTab,
-          }, ["assignmentPage", "quizPage"])}>
-          {text("Bài quá hạn")} <span className="progress-overdue">{overdueCount}</span>
-        </button>}
+        {[
+          ["assignments", text("Bộ quá hạn", "Overdue sets"), overdueAssignments.length],
+          ["quizzes", text("Quiz quá hạn", "Overdue quizzes"), overdueQuizzes.length],
+        ].map(([kind, label, count]) => {
+          if (!count) return null;
+          const active = filter === "overdue" && tab === kind;
+          return <button key={kind} className="btn-secondary" type="button" aria-pressed={active}
+            onClick={() => controls.update({ filter: active ? "" : "overdue", tab: kind }, ["assignmentPage", "quizPage"])}>
+            {label} <span className="progress-overdue">{count}</span>
+          </button>;
+        })}
       </div>
     </div>
     <section className="panel overflow-hidden">
@@ -176,9 +166,8 @@ function StudentReport({ report: data, path, roster, refresh }) {
           emptyMessage={filter === "submitted"
             ? text("Không có quiz đã nộp còn hiệu lực.", "No submitted quizzes remain after excluding cancellations.")
             : text(filter ? "Không có quiz phù hợp." : "Chưa có quiz áp dụng hoặc lượt nộp trong lớp.")} />
-        : filter === "overdue" && overdueDetailsPending
-          ? <ReportLoad request={overdueDetails}>{renderAssignments}</ReportLoad>
-          : renderAssignments()}
+        : <AssignmentTable assignments={assignmentPage.items} assignmentId={assignmentId}
+          deliveryCodes={deliveryCodes} filter={filter} />}
       <Pagination pagination={pagination} />
       {showQuiz && report.hasUnverifiedQuizHistory && <p className="border-t border-portal-line p-4 text-sm text-portal-muted">
         {text("Một số quiz đã đóng hoặc lưu trữ thiếu dữ liệu để xác định sinh viên này từng phải làm.")}
@@ -187,48 +176,26 @@ function StudentReport({ report: data, path, roster, refresh }) {
   </>;
 }
 
-function AssignmentPracticeTable({ assignments, assignmentItems, path, filter, assignmentId }) {
+function AssignmentTable({ assignments, assignmentId, deliveryCodes, filter }) {
   const text = useText();
-  const reportTime = useReportTime();
-  const { lessonName } = useClassrooms();
-  const needsPracticeDetails = !assignmentItems && assignments.length > 0;
-  const request = useApiDataWithErrorToast(useCallback(() =>
-    needsPracticeDetails ? loadPracticeDetails(path, assignments) : null,
-  [assignments, needsPracticeDetails, path]), null);
-
+  const { classId, enrollmentId } = useParams();
+  const path = id => studentAssignmentPath(classId, enrollmentId, id);
   const columns = [
-    { key: "assignment", title: text("Bộ thử thách"), layout: "primary", render: ({ assignment }) => <><strong>{assignment.title}</strong><RecordStatus record={assignment} compact /><QuizScore record={assignment} />
-      <div className="text-xs text-portal-muted"><PracticeProgress record={assignment} /></div></> },
-    { key: "item", title: text("Mục thực hành"), layout: "wide",
-      render: ({ assignment, item }) => item ? <PracticeItemLink item={item}
-        name={lessonName(item.lessonId)} path={`${path}/assignments/${encodeURIComponent(assignment.id)}`} />
-        : text("Bộ thử thách chưa có mục thực hành.") },
-    { key: "status", title: text("Trạng thái"), render: ({ item }) => <PracticeOutcome item={item} /> },
-    { key: "score", title: text("Điểm thuật toán / 100", "Algorithm score / 100"), render: ({ item, assignment }) =>
-      <PracticeScore item={item} canceled={assignment.canceled} /> },
-    { key: "latestAttemptAt", title: text("Lần làm gần nhất (UTC+7)", "Latest attempt (UTC+7)"),
-      render: ({ item }) => reportTime(item?.latestAttemptAt ?? item?.completedAt) },
-    { key: "due", title: text("Hạn (UTC+7)"), render: ({ assignment }) => <DueDate record={assignment} /> },
+    { key: "title", title: text("Bộ thử thách"), layout: "primary", render: ({ id, title }) =>
+      <InstructorLink className="progress-student-link instructor-touch-link" to={path(id)}>
+        {title}{deliveryCodes.has(id) && <span className="progress-delivery-code"> #{deliveryCodes.get(id)}</span>}
+      </InstructorLink> },
+    { key: "status", title: text("Trạng thái bộ", "Set status"),
+      render: assignment => <RecordStatus record={assignment} compact /> },
+    { key: "score", title: text("Điểm bộ", "Set score"),
+      render: assignment => <strong className="tabular-nums"><QuizScore record={assignment} /></strong> },
+    { key: "details", title: text("Xem", "View"), layout: "actions", className: "progress-action-cell",
+      render: ({ id, title }) => <ProgressAction to={path(id)} label={text("Xem chi tiết bộ thử thách", "View challenge set")}
+        context={deliveryCodes.has(id) ? `${title} #${deliveryCodes.get(id)}` : title} /> },
   ];
-
-  function renderTable(itemsByAssignment) {
-    const rows = assignments.flatMap((assignment) => {
-      const items = filter === "overdue" ? itemsByAssignment[assignment.id] ?? []
-        : practiceItems(assignment.work, assignment.official, itemsByAssignment[assignment.id]);
-      if (!items.length && filter !== "overdue") return [{ id: assignment.id, assignment }];
-      const visibleItems = filter === "missing" ? items.filter(item => !item.completedAt && item.status !== "COMPLETED") : items;
-      return visibleItems.map((item) => ({ id: `${assignment.id}/${item.lessonId}`, assignment, item }));
-    });
-    const currentRow = rows.find(({ assignment }) => assignment.id === assignmentId);
-    return <RecordTable label={text("Bộ thử thách được giao")} columns={columns} rows={rows}
-      currentRowId={currentRow?.id}
-      emptyMessage={filter === "overdue" ? text("Không có mục thực hành quá hạn phù hợp.", "No matching overdue practice items.")
-        : text(filter ? "Không có bộ thử thách phù hợp." : "Sinh viên chưa được giao bộ thử thách.")} />;
-  }
-
-  return needsPracticeDetails
-    ? <ReportLoad request={request}>{renderTable}</ReportLoad>
-    : renderTable(assignmentItems ?? {});
+  return <RecordTable label={text("Bộ thử thách được giao")} columns={columns} rows={assignments}
+    currentRowId={assignmentId}
+    emptyMessage={text(filter ? "Không có bộ thử thách phù hợp." : "Sinh viên chưa được giao bộ thử thách.")} />;
 }
 
 export function StudentAssignmentPage() {
@@ -237,30 +204,32 @@ export function StudentAssignmentPage() {
     classId={classId} enrollmentId={enrollmentId} assignmentId={assignmentId} />;
 }
 
-function PracticeItemLink({ item, name, path }) {
-  return item.hasAttemptHistory ? <InstructorLink to={practiceHistoryPath(path, item.lessonId)}
-    className="instructor-touch-link font-semibold underline underline-offset-2">{name}</InstructorLink> : name;
-}
-
 function StudentAssignment({ classId, enrollmentId, assignmentId }) {
-  const reportTime = useReportTime();
   const text = useText();
   const { classData, lessonName } = useClassrooms();
   const assignmentPath = studentAssignmentPath(classId, enrollmentId, assignmentId);
+  const [lessonId, setLessonId] = useState(null);
   const request = useApiDataWithErrorToast(useCallback(() =>
     loadProgressWithGrades(classId, () => getStudentAssignment(assignmentPath)), [assignmentPath, classId]), null);
   const data = request.error || request.data?.needsRefresh ? null : request.data;
   const columns = [
-    { key: "item", title: text("Mục thực hành"), layout: "primary", render: item => <strong>
-      <PracticeItemLink item={item} name={lessonName(item.lessonId)} path={assignmentPath} />
-    </strong> },
+    { key: "item", title: text("Thuật toán", "Algorithm"), layout: "primary", render: item =>
+      item.hasAttemptHistory
+        ? <button type="button" aria-haspopup="dialog" onClick={() => setLessonId(item.lessonId)}
+          className="progress-student-link instructor-touch-link">{lessonName(item.lessonId)}</button>
+        : <strong>{lessonName(item.lessonId)}</strong> },
     { key: "status", title: text("Trạng thái"), render: item => <PracticeOutcome item={item} /> },
     { key: "score", title: text("Điểm thuật toán / 100", "Algorithm score / 100"), render: item =>
-      <PracticeScore item={item} canceled={item.canceled} /> },
-    { key: "time", title: text("Lần làm gần nhất (UTC+7)", "Latest attempt (UTC+7)"),
+      <PracticeScore item={item} canceled={item.canceled} makeup={item.makeup} /> },
+    { key: "time", title: text("Lần làm gần nhất (UTC+7)", "Latest attempt (UTC+7)"), layout: "wide", className: "tabular-nums",
       render: item => reportTime(item.latestAttemptAt ?? item.completedAt) },
+    { key: "history", title: text("Lịch sử", "History"), layout: "actions", className: "progress-action-cell",
+      render: item => <ProgressAction icon={History} disabled={!item.hasAttemptHistory}
+        aria-haspopup="dialog" onClick={() => setLessonId(item.lessonId)} context={lessonName(item.lessonId)}
+        label={item.hasAttemptHistory ? text("Xem lịch sử lượt làm", "View attempt history")
+          : text("Chưa có lượt làm", "No attempts yet")} /> },
   ];
-  return <div className="mx-auto max-w-5xl">
+  return <div className="progress-detail mx-auto max-w-6xl">
     <StudentReportHeader classId={classId}
       className={data?.className ?? classData(classId).classroom?.name}
       title={data?.assignment.title ?? text("Bộ thử thách")} />
@@ -268,22 +237,28 @@ function StudentAssignment({ classId, enrollmentId, assignmentId }) {
       const assignment = reportIndex(book, classData(classId).students)(student, raw);
       if (assignment.needsRefresh) return <RefreshReport refresh={request.refresh} />;
       const rows = practiceItems(assignment.work, assignment.official, items)
-        .map(item => ({ ...item, id: item.lessonId, canceled: assignment.canceled }));
+        .map(item => ({ ...item, id: item.lessonId, canceled: assignment.canceled, makeup: Boolean(assignment.work.parentId) }));
       return <>
         <StudentReportCard student={student}>
-          <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-            <div><span className="text-portal-muted">{text("Hạn (UTC+7)")}</span><div><DueDate record={assignment} /></div></div>
-            <RecordStatus record={assignment} />
-            <strong>{text("Điểm bộ", "Set score")} · <QuizScore record={assignment} /></strong>
-            <strong><PracticeProgress record={assignment} /></strong>
-            {assignment.submittedAt && <span>{text("Hoàn thành (UTC+7)")} · {reportTime(assignment.submittedAt)}
+          <dl className="progress-set-summary">
+            <div><dt>{text("Trạng thái bộ", "Set status")}</dt><dd><RecordStatus record={assignment} /></dd></div>
+            <div><dt>{text("Điểm bộ", "Set score")}</dt>
+              <dd className="text-lg font-bold tabular-nums"><QuizScore record={assignment} /></dd></div>
+            <div><dt>{text("Tiến độ", "Progress")}</dt>
+              <dd className="instructor-progress font-semibold">
+                <PracticeProgress completed={assignment.completedItems} assigned={assignment.assignedItems} showBar />
+              </dd></div>
+            <div><dt>{text("Hạn (UTC+7)")}</dt><dd><DueDate record={assignment} /></dd></div>
+            {assignment.submittedAt && <div><dt>{text("Hoàn thành (UTC+7)")}</dt><dd>{reportTime(assignment.submittedAt)}
               {!assignment.canceled && <CreditedMakeup result={assignment.official} practice />}
-            </span>}
-          </div>
+            </dd></div>}
+          </dl>
         </StudentReportCard>
         <div className="panel overflow-hidden"><RecordTable label={text("Mục thực hành")} columns={columns} rows={rows}
           emptyMessage={text("Bộ thử thách chưa có mục thực hành.")} /></div>
       </>;
     }}</ReportLoad>
+    {lessonId && <StudentHistoryDialog name={lessonName(lessonId)}
+      path={practiceHistoryPath(assignmentPath, lessonId)} onClose={() => setLessonId(null)} />}
   </div>;
 }

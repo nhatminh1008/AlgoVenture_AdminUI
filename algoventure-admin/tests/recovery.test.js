@@ -186,7 +186,7 @@ test("the quiz attempt list and answer details show zero with the cancellation r
   const receipt = { earnedPoints: 1, maxPoints: 1 };
   const canceled = render({ canceled: true, officialScore: 0, reason: "Đề lỗi" }, receipt);
   assert.match(canceled, />0 \/ 100</);
-  assert.match(canceled, /Đã hủy · Đề lỗi/);
+  assert.match(canceled, /Đã hủy \(Đề lỗi\)/);
   assert.doesNotMatch(canceled, /100 \/ 100/);
   assert.match(render({ officialScore: 100 }, { earnedPoints: 1, maxPoints: 2 }), /50 \/ 100/);
   assert.match(render({}, { score: 85, earnedPoints: null, maxPoints: null }), /85 \/ 100/);

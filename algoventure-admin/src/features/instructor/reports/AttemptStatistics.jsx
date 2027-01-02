@@ -6,10 +6,16 @@ import { useClassrooms } from "../workspace/useClassrooms";
 import { getPracticeStatistics } from "./progressService";
 import { ReportLoad } from "./ProgressReporting";
 
-export function Duration({ seconds }) {
+export function Duration({ seconds, compact = false }) {
   const locale = useLocale();
   const text = useText();
   if (!Number.isFinite(seconds) || seconds < 0) return "—";
+  if (compact) {
+    const total = Math.round(seconds);
+    const parts = [Math.floor(total / 60) % 60, total % 60];
+    if (total >= 3600) parts.unshift(Math.floor(total / 3600));
+    return <span className="tabular-nums">{parts.map(part => String(part).padStart(2, "0")).join(":")}</span>;
+  }
   const hundredths = Math.round(seconds * 100);
   const hours = Math.floor(hundredths / 360000);
   const minutes = Math.floor(hundredths / 6000) % 60;
@@ -27,9 +33,9 @@ export function DurationSummary({ data }) {
   const total = data.attempts ?? data.submissions;
   if (!total) return null;
   return <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-    <span>{text("Có dữ liệu thời gian", "Timed attempts")} · {count}/{total}</span>
-    <span>{text("Tổng thời gian", "Total time")} · <Duration seconds={count ? data.totalDurationSeconds : null} /></span>
-    <span>{text("Trung bình mỗi lượt", "Average per attempt")} · <Duration seconds={count ? data.averageDurationSeconds : null} /></span>
+    <span>{text("Có dữ liệu thời gian", "Timed attempts")} <strong>{count}/{total}</strong></span>
+    <span>{text("Tổng thời gian", "Total time")} <strong><Duration seconds={count ? data.totalDurationSeconds : null} /></strong></span>
+    <span>{text("Trung bình mỗi lượt", "Average per attempt")} <strong><Duration seconds={count ? data.averageDurationSeconds : null} /></strong></span>
   </div>;
 }
 
@@ -54,7 +60,7 @@ export function PracticeStatisticsTable({ data }) {
   const text = useText();
   const columns = [
     { key: "lesson", title: text("Thuật toán", "Algorithm"), layout: "primary", render: row =>
-      <strong>{lessonName(row.lessonId)} · {text("Chặng", "Stage")} {row.stage}</strong> },
+      <><strong>{lessonName(row.lessonId)}</strong> <span className="block text-xs text-portal-muted">{text("Chặng", "Stage")} {row.stage}</span></> },
     { key: "attempts", title: text("Lượt chơi", "Attempts"), render: row => row.attempts },
     { key: "timed", title: text("Lượt có thời gian", "Timed attempts"), render: row => row.timedAttempts },
     { key: "time", title: text("Tổng thời gian", "Total time"), render: row =>

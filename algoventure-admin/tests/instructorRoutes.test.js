@@ -113,10 +113,10 @@ test("instructor deep links render their lazy routes with class and search filte
   assert.match(page, /Hết ngày 20\/01\/2027/);
   assert.doesNotMatch(page, /15\/01\/2027|22:00/);
   const quizPage = await visit("progress?classId=a&tab=quizzes");
-  assert.match(quizPage, /15\/01\/2027 · 22:00/);
+  assert.match(quizPage, /15\/01\/2027 22:00/);
   assert.doesNotMatch(quizPage, /20\/01\/2027/);
   workspace.students[0].nextQuizDueAt = "2027-01-15T17:00:00Z";
-  assert.match(await visit("progress?classId=a&tab=quizzes"), /16\/01\/2027 · 00:00/);
+  assert.match(await visit("progress?classId=a&tab=quizzes"), /16\/01\/2027 00:00/);
   workspace.students[0].nextQuizDueAt = null;
   assert.doesNotMatch(await visit("progress?classId=a&tab=quizzes"), /\/01\/2027/);
   assert.match(await visit("progress?classId=missing"), /Không tìm thấy lớp bạn phụ trách/);
@@ -143,7 +143,7 @@ test("instructor deep links render their lazy routes with class and search filte
   assert.match(gradebook, /1\/1 · 100%/);
   assert.match(gradebook, /Tự nộp do đổi thiết bị/);
   assert.match(gradebook, /Đã nộp, mất dữ liệu điểm/);
-  assert.match(gradebook, /16\/01\/2029 · 00:00/);
+  assert.match(gradebook, /16\/01\/2029 00:00/);
   assert.match(gradebook, /Còn lượt thay thế có hiệu lực/);
   assert.match(gradebook, /Giao bổ sung/);
   assert.match(gradebook, /Nộp lúc \(UTC\+7\)/);

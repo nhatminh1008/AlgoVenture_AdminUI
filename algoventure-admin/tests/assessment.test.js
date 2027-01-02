@@ -169,7 +169,7 @@ test("official progress counts only active root assignments, keeping makeup and 
   assert.equal(bind("new",{ id:"game" }).officialScore, 80);
   assert.equal(bind("different",{ id:"game" }).officialScore, undefined);
   assert.equal(resultReason("DEVICE_CHANGED"), "Tự nộp do đổi thiết bị");
-  assert.equal(resultReason("DEVICE_CHANGED", undefined, true), "Tự nộp do đổi thiết bị · Đã nộp, mất dữ liệu điểm");
+  assert.equal(resultReason("DEVICE_CHANGED", undefined, true), "Tự nộp do đổi thiết bị\nĐã nộp, mất dữ liệu điểm");
   assert.equal(resultReason("MISSING_SCORE", undefined, true), "Đã nộp, mất dữ liệu điểm");
   assert.equal(resultReason("Lỗi đề"), "Lỗi đề");
 });

@@ -25,7 +25,7 @@ const reasons = {
 export function resultReason(reason, text = vi => vi, missingScore = false) {
   const label = Object.hasOwn(reasons, reason) ? text(...reasons[reason]) : reason;
   if (missingScore && !["MISSING_SCORE", "VERIFYING", "MAKEUP_PENDING", "LOST_RESULT"].includes(reason))
-    return [label, text(...reasons.MISSING_SCORE)].filter(Boolean).join(" · ");
+    return [label, text(...reasons.MISSING_SCORE)].filter(Boolean).join("\n");
   return label || "—";
 }
 
@@ -46,7 +46,7 @@ export function gradeExplanation(result, canceled, text = vi => vi) {
   if (incidentStatus && incidentStatus !== "NONE" && Object.hasOwn(incidentStatuses, incidentStatus)
     && !(incidentStatus === "VERIFYING" && reason === "VERIFYING"))
     parts.push(text(...incidentStatuses[incidentStatus]));
-  return parts.join(" · ");
+  return parts.join("\n");
 }
 
 export function completionLabel(done, total, locale = "vi-VN") {

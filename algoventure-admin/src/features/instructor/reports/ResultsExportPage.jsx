@@ -11,7 +11,7 @@ import { incidentIssues } from "../workspace/recoveryPolicy";
 import InstructorLink from "../workspace/InstructorLink";
 import { finalGradeFile } from "./studentResultsExport";
 import { useGradebook } from "./useGradebook";
-import { useReportTime } from "./reportTime";
+import { reportTime } from "./reportTime";
 
 export default function ResultsExportPage() {
   const text = useText();
@@ -40,7 +40,6 @@ export default function ResultsExportPage() {
 function ClassExport({ classroom, busy, setBusy }) {
   const text = useText();
   const toast = useActionToast();
-  const reportTime = useReportTime();
   const [confirm, setConfirm] = useState(false);
   const { data, loading, error, reload } = useGradebook(classroom.id, { paused: confirm || busy });
   const inProgress = useRef(false);
